@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#111714">
+  <title>Цифровой механик — НейроДВС</title>
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="#" aria-label="Цифровой механик">
+      <span class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 28 28"><path d="M6 18.4V9.6L14 5l8 4.6v8.8L14 23l-8-4.6Z"/><path d="m10.2 16 2.4-5 2.2 4 3-2"/></svg>
+      </span>
+      <span><strong>Цифровой механик</strong><small>НейроДВС</small></span>
+    </a>
+
+    <nav class="main-nav" aria-label="Разделы">
+      <button class="nav-item active" data-view="mechanic">Диагностика</button>
+      <button class="nav-item" data-view="fleet">Автопарк</button>
+    </nav>
+
+    <div class="topbar-actions">
+      <div class="system-state"><span></span><b>Система работает</b></div>
+      <button id="header-vehicle-button" class="header-vehicle-button" type="button">
+        <span class="header-car-icon">▰</span>
+        <span><small>Текущий автомобиль</small><strong id="header-vehicle-name">Не выбран</strong></span>
+        <span class="chevron">⌄</span>
+      </button>
+    </div>
+  </header>
+
+  <main id="mechanic-view" class="page-shell">
+    <section id="welcome-state" class="welcome-state">
+      <div class="welcome-visual" aria-hidden="true">
+        <span class="pulse-ring ring-1"></span><span class="pulse-ring ring-2"></span>
+        <svg viewBox="0 0 64 64"><path d="M18 42h31l-4-13-8-7H25l-7 20Z"/><path d="M13 42h39M23 46a5 5 0 1 1-10 0m39 0a5 5 0 1 1-10 0M26 27h10"/></svg>
+      </div>
+      <span class="eyebrow">Рабочее место механика</span>
+      <h1>Начните с выбора автомобиля</h1>
+      <p>Откройте карточку машины, изучите последние измерения и запустите анализ диагностической записи.</p>
+      <button id="welcome-select-button" class="button button-primary button-large" type="button">Выбрать автомобиль <span>→</span></button>
+      <div class="welcome-facts"><span><b id="welcome-vehicle-count">—</b> машин в системе</span><i></i><span>История измерений</span><i></i><span>Ответы по руководствам</span></div>
+    </section>
+
+    <div id="vehicle-workspace" class="workspace hidden">
+      <section class="vehicle-hero">
+        <div class="vehicle-title-block">
+          <div class="eyebrow">Текущий автомобиль</div>
+          <div class="vehicle-heading-row">
+            <div><h1 id="vehicle-title">—</h1><p id="vehicle-subtitle">—</p></div>
+            <span id="vehicle-health-pill" class="health-pill neutral">Нет анализа</span>
+          </div>
+        </div>
+        <button id="change-vehicle-button" class="button button-ghost" type="button">Сменить автомобиль</button>
+        <div class="vehicle-specs">
+          <div class="spec"><span>Госномер</span><strong id="vehicle-number">—</strong></div>
+          <div class="spec"><span>Марка и модель</span><strong id="vehicle-model">—</strong></div>
+          <div class="spec"><span>Двигатель</span><strong id="vehicle-engine">—</strong></div>
+          <div class="spec"><span>Последнее измерение</span><strong id="vehicle-last-date">—</strong></div>
+        </div>
+      </section>
+
+      <div class="workspace-grid">
+        <div class="main-column">
+          <section class="panel diagnostic-overview">
+            <div class="panel-header">
+              <div><span class="section-index">01</span><div><h2>Диагностическая проверка</h2><p>Изменение акустических показателей двигателя</p></div></div>
+              <span class="period-badge">Последние 4 измерения</span>
+            </div>
+            <div class="chart-summary">
+              <div><small>Текущий показатель отклонения</small><strong id="chart-current-value">—</strong><span id="chart-delta" class="delta neutral">Нет данных</span></div>
+              <div class="chart-legend"><span><i class="legend-line"></i> Anomaly score</span><span><i class="legend-limit"></i> Порог внимания 60%</span></div>
+            </div>
+            <div class="chart-wrap"><svg id="trend-chart" viewBox="0 0 760 230" role="img" aria-label="График изменений диагностических показателей"></svg></div>
+          </section>
+
+          <section class="panel latest-measurement">
+            <div class="panel-header compact">
+              <div><span class="section-index">02</span><div><h2>Последнее измерение</h2><p>Перед выводом рекомендаций запись необходимо проанализировать</p></div></div>
+              <span id="latest-session-badge" class="session-badge">—</span>
+            </div>
+            <div class="measurement-body">
+              <div class="audio-card">
+                <div class="audio-icon"><span></span><span></span><span></span><span></span><span></span></div>
+                <div><strong>Акустическая запись двигателя</strong><small id="measurement-meta">—</small></div>
+                <span id="raw-quality-badge" class="raw-quality">Запись получена</span>
+              </div>
+              <div class="analysis-callout">
+                <div class="callout-icon">AI</div>
+                <div><strong>Запустите анализ последнего измерения</strong><p>Система проверит качество записи, найдёт отклонения и оценит уверенность модели.</p></div>
+                <button id="diagnose-button" class="button button-primary" type="button"><span class="button-label">Анализировать запись</span><span class="button-arrow">→</span></button>
+              </div>
+            </div>
+          </section>
+
+          <section id="result-section" class="panel result-section locked">
+            <div class="panel-header compact">
+              <div><span class="section-index">03</span><div><h2>Результат анализа</h2><p id="result-subtitle">Сначала выполните анализ последнего измерения</p></div></div>
+              <span id="analysis-status-badge" class="analysis-status waiting">Ожидает анализа</span>
+            </div>
+            <div id="result-card" class="result-placeholder">
+              <div class="locked-result-icon">⌁</div><strong>Результат пока недоступен</strong><p>Нажмите «Анализировать запись» в блоке выше.</p>
+            </div>
+          </section>
+        </div>
+
+        <aside class="side-column">
+          <section class="panel chat-panel">
+            <div class="chat-header">
+              <div class="ai-avatar"><span>AI</span><i></i></div>
+              <div><h2>ИИ-механик</h2><p>Помощь по устранению дефектов</p></div>
+              <span class="online-badge">Онлайн</span>
+            </div>
+            <div id="chat-context" class="chat-context locked-context"><span class="context-icon">⌁</span><div><small>Контекст диагностики</small><strong id="chat-context-title">Ожидается анализ записи</strong></div></div>
+            <div id="chat-feed" class="chat-feed">
+              <div class="message agent"><div class="message-avatar">AI</div><div><span class="message-author">ИИ-механик</span><div class="bubble">После анализа я помогу разобраться с найденным дефектом и подберу действия по техническому руководству.</div></div></div>
+            </div>
+            <div id="chat-suggestions" class="chat-suggestions hidden">
+              <button type="button">Что проверить в первую очередь?</button>
+              <button type="button">Какие запчасти потребуются?</button>
+              <button type="button">Покажи источник рекомендации</button>
+            </div>
+            <form id="chat-form" class="chat-form">
+              <textarea id="chat-input" rows="2" placeholder="Сначала запустите анализ…" disabled></textarea>
+              <button id="chat-submit" type="submit" aria-label="Отправить" disabled><svg viewBox="0 0 24 24"><path d="m5 12 14-7-5 14-2.4-5.2L5 12Z"/></svg></button>
+            </form>
+            <p class="chat-disclaimer">Ответы формируются по технической документации для выбранного двигателя</p>
+          </section>
+
+          <section class="panel history-panel">
+            <button id="history-toggle" class="history-toggle" type="button"><span><i>↺</i><span><strong>История проверок</strong><small id="history-count">—</small></span></span><span class="chevron">⌄</span></button>
+            <div id="history-list" class="history-list collapsed"></div>
+          </section>
+        </aside>
+      </div>
+    </div>
+  </main>
+
+  <main id="fleet-view" class="fleet-page hidden">
+    <section class="fleet-heading">
+      <div><span class="eyebrow">Контроль автопарка</span><h1>Состояние машин</h1><p>Приоритеты сформированы по последнему измерению каждого автомобиля.</p></div>
+      <button id="refresh-dashboard" class="button button-ghost" type="button">Обновить данные</button>
+    </section>
+    <section id="fleet-stats" class="fleet-stats"></section>
+    <section class="panel fleet-priority"><div class="panel-header compact"><div><span class="section-index">!</span><div><h2>Приоритет на дефектовку</h2><p>Машины с наибольшим уровнем отклонения</p></div></div></div><div id="priority-list"></div></section>
+  </main>
+
+  <div id="vehicle-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="vehicle-modal-title">
+    <button class="modal-backdrop" data-close-modal aria-label="Закрыть"></button>
+    <section class="modal-dialog">
+      <div class="modal-header">
+        <div><span class="eyebrow">Автопарк</span><h2 id="vehicle-modal-title">Выберите автомобиль</h2><p>Диагностика и поиск по руководствам будут привязаны к выбранной машине.</p></div>
+        <button class="modal-close" data-close-modal type="button" aria-label="Закрыть">×</button>
+      </div>
+      <label class="vehicle-search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="m16 16 4 4"/></svg><input id="vehicle-search" type="search" placeholder="Введите госномер, марку или двигатель" autocomplete="off"><kbd>ESC</kbd></label>
+      <div class="vehicle-list-header"><span id="vehicle-count">Загрузка…</span><span>Последний статус</span></div>
+      <div id="vehicle-list" class="vehicle-list"></div>
+    </section>
+  </div>
+
+  <div id="toast" class="toast hidden" role="status"></div>
+  <script src="/static/app.js"></script>
+</body>
+</html>
