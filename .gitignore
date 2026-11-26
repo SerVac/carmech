@@ -1,0 +1,50 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+env/
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Secrets and local config (never commit keys or passwords)
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+secrets/
+
+# Source documents (PDF manuals are not stored in the repo)
+*.pdf
+
+# Built index, databases and runtime data
+*.db
+*.sqlite
+*.sqlite3
+*.sqlite-journal
+*.index
+data/
+index/
+uploads/
+logs/
+*.log
+
+# Docker local overrides
+docker-compose.override.yml
+
+# IDE and editor files
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# OS files
+Thumbs.db
+desktop.ini
+.DS_Store
+
+# OpenCode local state
+.opencode/
