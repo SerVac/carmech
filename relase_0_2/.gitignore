@@ -1,0 +1,12 @@
+!base/doc/**/*.pdf
+!base/backups/
+!base/backups/**
+!base/.opencode/
+!base/.opencode/**
+!service/opencode/opencode.jsonc
+.env
+.env.*
+*.pem
+*.key
+secrets/
+/control/*.json

@@ -1,0 +1,129 @@
+[
+  {
+    "manual": "236.01.01 РК",
+    "pdf_page": 46,
+    "engine_model": "ЯМЗ-236М2",
+    "node": "Аварийная защита двигателя",
+    "row_label": "масла в главной масляной магистрали",
+    "column_header": "Предельное значение",
+    "modification": "ЯМЗ-236М2",
+    "value_text": "менее 100 (включение через 5 сек. после запуска двигателя)",
+    "unit": "кПа (избыточное)",
+    "source_phrase": "менее 100",
+    "source_method": "pymupdf_table_detection_manual_review",
+    "table_cell": {
+      "table_index": 0,
+      "row_index": 3,
+      "column_index": 2
+    }
+  },
+  {
+    "manual": "236.01.01 РК",
+    "pdf_page": 46,
+    "engine_model": "ЯМЗ-236М2",
+    "node": "Аварийная защита двигателя",
+    "row_label": "масла в главной масляной магистрали",
+    "column_header": "Действие",
+    "modification": "ЯМЗ-236М2",
+    "value_text": "Останов",
+    "unit": null,
+    "source_phrase": "Останов",
+    "source_method": "pymupdf_table_detection_manual_review",
+    "table_cell": {
+      "table_index": 0,
+      "row_index": 3,
+      "column_index": 3
+    }
+  },
+  {
+    "manual": "236.01.01 РК",
+    "pdf_page": 255,
+    "engine_model": "ЯМЗ-236М2",
+    "node": "Кривошипно-шатунный механизм",
+    "row_label": "Порядок работы цилиндров",
+    "column_header": "Двигатель ЯМЗ-236М2",
+    "modification": "ЯМЗ-236М2",
+    "value_text": "1–4–2–5–3–6",
+    "unit": null,
+    "source_phrase": "для двигателя ЯМЗ-236М2 – 1–4–2–5–3–6",
+    "source_method": "manual_pdf_text_review"
+  },
+  {
+    "manual": "Руководство по эксплуатации, техническому обслуживанию и ремонту",
+    "pdf_page": 5,
+    "engine_model": "ЗМЗ-40904.10",
+    "node": "Применимость двигателя",
+    "row_label": "Экологический класс",
+    "column_header": "Двигатель",
+    "modification": "ЗМЗ-40904.10",
+    "value_text": "3",
+    "unit": null,
+    "source_phrase": "экологического класса 3",
+    "source_method": "manual_pdf_text_review"
+  },
+  {
+    "manual": "Руководство по эксплуатации, техническому обслуживанию и ремонту",
+    "pdf_page": 5,
+    "engine_model": "ЗМЗ-40905.10",
+    "node": "Применимость двигателя",
+    "row_label": "Экологический класс",
+    "column_header": "Двигатель",
+    "modification": "ЗМЗ-40905.10",
+    "value_text": "4",
+    "unit": null,
+    "source_phrase": "4 соответственно",
+    "source_method": "manual_pdf_text_review"
+  },
+  {
+    "manual": "Руководство по эксплуатации, техническому обслуживанию и ремонту",
+    "pdf_page": 169,
+    "engine_model": "ЗМЗ-40904.10",
+    "node": "Шатунно-поршневая группа",
+    "row_label": "Диаметр поршня",
+    "column_header": "Размер",
+    "modification": "Номинальный",
+    "value_text": "95,5",
+    "unit": "мм",
+    "source_phrase": "номинального диаметра 95,5 мм",
+    "source_method": "manual_pdf_text_review"
+  },
+  {
+    "manual": "Руководство по эксплуатации, техническому обслуживанию и ремонту",
+    "pdf_page": 169,
+    "engine_model": "ЗМЗ-40904.10",
+    "node": "Шатунно-поршневая группа",
+    "row_label": "Диаметр поршня",
+    "column_header": "Размер",
+    "modification": "Первый ремонтный размер",
+    "value_text": "96,0",
+    "unit": "мм",
+    "source_phrase": "первого ремонтного размера 96,0 мм",
+    "source_method": "manual_pdf_text_review"
+  },
+  {
+    "manual": "Руководство по эксплуатации, техническому обслуживанию и ремонту",
+    "pdf_page": 169,
+    "engine_model": "ЗМЗ-40905.10",
+    "node": "Шатунно-поршневая группа",
+    "row_label": "Диаметр поршня",
+    "column_header": "Размер",
+    "modification": "Номинальный",
+    "value_text": "95,5",
+    "unit": "мм",
+    "source_phrase": "номинального диаметра 95,5 мм",
+    "source_method": "manual_pdf_text_review"
+  },
+  {
+    "manual": "Руководство по эксплуатации, техническому обслуживанию и ремонту",
+    "pdf_page": 169,
+    "engine_model": "ЗМЗ-40905.10",
+    "node": "Шатунно-поршневая группа",
+    "row_label": "Диаметр поршня",
+    "column_header": "Размер",
+    "modification": "Первый ремонтный размер",
+    "value_text": "96,0",
+    "unit": "мм",
+    "source_phrase": "первого ремонтного размера 96,0 мм",
+    "source_method": "manual_pdf_text_review"
+  }
+]

@@ -1,0 +1,197 @@
+﻿[
+    {
+        "Path":  ".dockerignore",
+        "Length":  85,
+        "SHA256":  "6A0687CEAE5C2F5E6134045DFD766333C80882E6CF79145EB13A789E5E03F3F5"
+    },
+    {
+        "Path":  ".gitignore",
+        "Length":  170,
+        "SHA256":  "DD8CB6674F53499B057928099ED177A5AE19DEA0080547E1902C4895FA22060B"
+    },
+    {
+        "Path":  ".opencode\\skills\\mechanic-kb\\SKILL.md",
+        "Length":  5620,
+        "SHA256":  "181214A74A15A982142D2812C9062C034ABEB0E9DBD4A5F3ED2FB719103C86A4"
+    },
+    {
+        "Path":  "alembic.ini",
+        "Length":  654,
+        "SHA256":  "70E96A87E08285C20C69F24197C79C8746C549F28A43FCE6E9BAC502894D69C2"
+    },
+    {
+        "Path":  "alembic\\env.py",
+        "Length":  1270,
+        "SHA256":  "30A0436216C76B086FF1DDB6D6B519672C48A46A030CC65E54CAEFEA27671EBD"
+    },
+    {
+        "Path":  "alembic\\script.py.mako",
+        "Length":  486,
+        "SHA256":  "DBF52D5485B5064494357E79DD98B1E13CD366161022BEA9B5B1440F27E2DC88"
+    },
+    {
+        "Path":  "alembic\\versions\\0001_initial_schema.py",
+        "Length":  434,
+        "SHA256":  "07D873A49995E6447E766986C02BA3E1A0F418F69E31230782DA3FB4B036E4B1"
+    },
+    {
+        "Path":  "compose.opencode.yml",
+        "Length":  293,
+        "SHA256":  "1EE38973D705D1D55CC98941E0800839D0B4BC99A0EB65B947F6473594D857EA"
+    },
+    {
+        "Path":  "doc\\база-знаний\\control-checks.json",
+        "Length":  203,
+        "SHA256":  "9458081D6FBD728405B57F47E135C35ECE1EE119C303D2C02B85B9E830BF592C"
+    },
+    {
+        "Path":  "doc\\база-знаний\\yamz-536_re_2016.pdf",
+        "Length":  6708993,
+        "SHA256":  "402BC070B9F63D9AAB3058E44E8418FCFAF5B9198F7A22A4CC93D9BBEF94A7C3"
+    },
+    {
+        "Path":  "doc\\база-знаний\\yamz-536_rk_2013.pdf",
+        "Length":  99267551,
+        "SHA256":  "9B8B920C6757EE2492D97D0D29159507219997BA05678D835D778BA25E402828"
+    },
+    {
+        "Path":  "doc\\база-знаний\\zmz-40904-40905_rk_2025.pdf",
+        "Length":  15297950,
+        "SHA256":  "99CF64334C578D668CE67BC4C9A1D7B0BB1E9C59DDAC982B6061EA18533A7147"
+    },
+    {
+        "Path":  "doc\\база-знаний\\zmz-5234_rk_2025.pdf",
+        "Length":  5115519,
+        "SHA256":  "1ABD24D9C7F81167A895BEC4372BC439E85995AA6207349D8B6E8EDB4EAC9C09"
+    },
+    {
+        "Path":  "doc\\база-знаний\\ЯМЗ_236_руководство по РЕМОНТУ.pdf",
+        "Length":  24554186,
+        "SHA256":  "231E067EA9D220DEC0AB7629BF19FBBF59D29E01D81E9F3BF5B0B1DEE76A141B"
+    },
+    {
+        "Path":  "doc\\база-знаний\\ЯМЗ_236_руководство по эксплуатации.pdf",
+        "Length":  5379610,
+        "SHA256":  "4268A9519E02A668A826FE6D154DE0360F6767015868CA2DE7410BA570D73DD1"
+    },
+    {
+        "Path":  "docker-compose.yml",
+        "Length":  1229,
+        "SHA256":  "2D7A4B2293884946D21F98C430813C184C600511C9E0C7E9AD99146522183E82"
+    },
+    {
+        "Path":  "Dockerfile",
+        "Length":  300,
+        "SHA256":  "0D17EEE6D1A1419A21567CDF4A19C6EDD563463F392B9BC933286A9856C00528"
+    },
+    {
+        "Path":  "Dockerfile.opencode",
+        "Length":  884,
+        "SHA256":  "B882D819FE00728FCA3A2C3983EC3534FE000922FA01A0CFC75999842A8C0B1D"
+    },
+    {
+        "Path":  "kb\\__init__.py",
+        "Length":  31,
+        "SHA256":  "FD03F42E2B4E712C242D6C97D482F69F273587FC224C6A9F67B93D3317BC34D8"
+    },
+    {
+        "Path":  "kb\\__main__.py",
+        "Length":  5829,
+        "SHA256":  "6D7D53AA546550033A7DA3A24B700D5176D73A0D56D61F06929D1F433FF616DC"
+    },
+    {
+        "Path":  "kb\\api.py",
+        "Length":  16439,
+        "SHA256":  "0E78EC992BD2735F1A0EAE69E68BC7A50AD3D552507E7D487AAA9993BE868F37"
+    },
+    {
+        "Path":  "kb\\catalog.py",
+        "Length":  2794,
+        "SHA256":  "35944165D93D23B5C485117DADA592A5201914035065AAF23C12146BB86C4F06"
+    },
+    {
+        "Path":  "kb\\catalog_data.json",
+        "Length":  2034,
+        "SHA256":  "8A45A089EAEB5BB2A1C0DCBE431ABA3867E495C7E83F5C4182729595A52CF671"
+    },
+    {
+        "Path":  "kb\\config.py",
+        "Length":  1146,
+        "SHA256":  "EA7976EE3FED771DB8B2F2C0223F8E82FD408485A03A50C34FA74846A4BED568"
+    },
+    {
+        "Path":  "kb\\data\\acceptance_queries.json",
+        "Length":  6927,
+        "SHA256":  "40BDA17DE67B1D3557365D3D2CBCE4942E02427BD2D9C195D039881072857803"
+    },
+    {
+        "Path":  "kb\\data\\verified_table_records.json",
+        "Length":  5399,
+        "SHA256":  "810E8B8D80409DBF38194F34795115931AE53ACD2F3EE9EA2542772A35ED02D4"
+    },
+    {
+        "Path":  "kb\\db.py",
+        "Length":  549,
+        "SHA256":  "707E55A304B85061D634CDBB2424A2CC66A4318D26288A530FD88031193C03E9"
+    },
+    {
+        "Path":  "kb\\extract.py",
+        "Length":  10628,
+        "SHA256":  "79EE1DEABE93DC4274D5FDB9751CABA2A4A4D8540016FD7C08786476FA44EAB5"
+    },
+    {
+        "Path":  "kb\\hybrid.py",
+        "Length":  6543,
+        "SHA256":  "8443D1E3EE77B65E5C697BC3E396F5BFB409D11D50E9D57C036CF02075AE2B5B"
+    },
+    {
+        "Path":  "kb\\import_corpus.py",
+        "Length":  10588,
+        "SHA256":  "C4F98E0A06A4F84DFFB020012AF5A3DD15C6648E1FCF5F5A1950009FC95BA1F1"
+    },
+    {
+        "Path":  "kb\\indexing.py",
+        "Length":  8212,
+        "SHA256":  "8BE33BA43A378CA63D1E6591BFACD5110F47A06FBF84B6D910BAABB8E42E421D"
+    },
+    {
+        "Path":  "kb\\mcp_server.py",
+        "Length":  4312,
+        "SHA256":  "497D0253F6582324D29E6BCE86660CB8960BDD4FEA5339CED052E0F0703330A5"
+    },
+    {
+        "Path":  "kb\\models.py",
+        "Length":  6933,
+        "SHA256":  "FBA57812819522D78554D42463E084EA72125FA24FD66186B5384ED833392D77"
+    },
+    {
+        "Path":  "kb\\repository.py",
+        "Length":  3238,
+        "SHA256":  "BD7A880653E8F2EA55B91E4A32918854FF366FBD71CBBEE4CADCC35ED15B8865"
+    },
+    {
+        "Path":  "kb\\rerank.py",
+        "Length":  2490,
+        "SHA256":  "E0FFA98A5E8FAAE7DACC5F21A40D2DB27A378677AE3BE1112EDB32888FC9CE82"
+    },
+    {
+        "Path":  "opencode.container.jsonc",
+        "Length":  425,
+        "SHA256":  "D5ACEC548BF13370A0A3937F5BCB84004F601F2E7FC90F73DBDCC67B9B5D19E9"
+    },
+    {
+        "Path":  "opencode.jsonc",
+        "Length":  1622,
+        "SHA256":  "B826DDF401039AB7AE9DF52D47BA618C8DAE2575767A2D19206F907CBE5B4B61"
+    },
+    {
+        "Path":  "pyproject.toml",
+        "Length":  804,
+        "SHA256":  "CCA1B6D3C31970ADC9045638B995F7AD6C4B90150A6A880BD2A68A14006A5B08"
+    },
+    {
+        "Path":  "README.md",
+        "Length":  28079,
+        "SHA256":  "BCC2A943AA5694E150338B4A8B94BE918C318EBEEF290122E1428BE3DED4D1E4"
+    }
+]

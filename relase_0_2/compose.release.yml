@@ -1,0 +1,63 @@
+services:
+  app:
+    env_file: !reset []
+    environment:
+      DATABASE_URL: ${DATABASE_URL:?Set DATABASE_URL}
+      QDRANT_URL: http://qdrant:6333
+      PDF_ROOT: /corpus
+      EMBEDDING_URL: ${EMBEDDING_URL:-}
+      EMBEDDING_API_KEY:
+      RERANKER_URL:
+      RERANKER_API_KEY:
+    ports: !override
+      - "127.0.0.1:${KB_PORT:-18000}:8000"
+    volumes: !override
+      - type: bind
+        source: ./doc/база-знаний
+        target: /corpus
+        read_only: true
+      - ../control:/checks:ro
+
+  postgres:
+    ports: !reset []
+
+  qdrant:
+    ports: !reset []
+
+  web:
+    build: ../service
+    ports:
+      - "127.0.0.1:${WEB_PORT:-18080}:8080"
+    environment:
+      KB_API_URL: http://app:8000
+      MOCK_ML_URL: http://host.docker.internal:8001
+      MOCK_TOIR_URL: http://host.docker.internal:8002
+      MCP_TOKEN:
+      OPENCODE_URL: http://opencode:4096
+      OPENCODE_PASSWORD:
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - web_state:/app/state
+    depends_on:
+      - app
+
+  opencode:
+    image: ghcr.io/anomalyco/opencode:2.4.2
+    command: ["serve", "--hostname", "0.0.0.0", "--port", "4096"]
+    working_dir: /workspace
+    environment:
+      MCP_TOKEN:
+      OPENCODE_SERVER_PASSWORD: ${OPENCODE_PASSWORD:-}
+      XDG_DATA_HOME: /opencode-data
+      LLM_BASE_URL:
+      LLM_API_KEY:
+    volumes:
+      - ../service/opencode:/workspace:ro
+      - opencode_state:/opencode-data
+    depends_on:
+      - web
+
+volumes:
+  web_state:
+  opencode_state:

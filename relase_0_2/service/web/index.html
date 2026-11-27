@@ -1,0 +1,199 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Цифровой механик</title>
+<style>
+  :root { color-scheme: light; }
+  body { font: 16px/1.5 system-ui, sans-serif; margin: 0; padding: 12px; max-width: 720px; }
+  select, button, textarea { font: inherit; width: 100%; padding: 10px; margin: 4px 0; box-sizing: border-box; }
+  button { min-height: 44px; }
+  #log { display: flex; flex-direction: column; gap: 8px; margin: 12px 0; }
+  .msg { padding: 10px 12px; border-radius: 10px; white-space: pre-wrap; }
+  .me { background: #eef4ff; align-self: flex-end; }
+  .bot { background: #f4f4f4; }
+  .bad { background: #ffecec; }
+  .citations { border-left: 3px solid #6b8e6b; padding: 8px 12px; margin: 0 0 4px 8px; background: #f2f8f2; }
+  .citations p { margin: 0 0 6px; }
+  .citations blockquote { margin: 4px 0; white-space: pre-wrap; }
+  .draft { border: 1px solid #ccc; border-radius: 10px; padding: 12px; margin: 8px 0; }
+  .draft h3 { margin: 0 0 8px; font-size: 1rem; }
+  .draft ul { margin: 4px 0 8px 18px; padding: 0; }
+</style>
+<h1>Цифровой механик</h1>
+<label for="veh">Машина</label>
+<select id="veh"></select>
+<label for="chk">Проверка</label>
+<select id="chk"></select>
+<button id="run">Получить результат диагностики</button>
+<div id="log" aria-live="polite"></div>
+<div id="draftbox"></div>
+<label for="q">Вопрос по руководству</label>
+<textarea id="q" rows="2" placeholder="Например: можно ли перегнать машину на базу?"></textarea>
+<button id="ask">Спросить</button>
+
+<script>
+const $ = (id) => document.getElementById(id);
+let vehicles = [], current = null;
+
+function bubble(text, cls) {
+  const div = document.createElement("div");
+  div.className = "msg " + cls;
+  div.textContent = text;
+  $("log").append(div);
+  div.scrollIntoView({ block: "end" });
+  return div;
+}
+
+function showConfirmedQuotes(quotes) {
+  if (!Array.isArray(quotes) || !quotes.length) return;
+  const section = document.createElement("section");
+  section.className = "citations";
+  section.setAttribute("aria-label", "Проверенные выдержки из руководства");
+  const heading = document.createElement("strong");
+  heading.textContent = "Проверенные выдержки";
+  section.append(heading);
+  for (const quote of quotes) {
+    if (quote.quote_supported !== true || !quote.text || !quote.manual || !Number.isInteger(quote.pdf_page)) continue;
+    const item = document.createElement("div");
+    const excerpt = document.createElement("blockquote");
+    excerpt.textContent = quote.text;
+    const source = document.createElement("p");
+    source.textContent = quote.manual + ", с. " + quote.pdf_page;
+    item.append(excerpt, source);
+    if (quote.normative_confirmed === true) {
+      const label = document.createElement("small");
+      label.textContent = "Нормативное значение подтверждено";
+      item.append(label);
+    }
+    section.append(item);
+  }
+  if (section.querySelector("blockquote")) $("log").append(section);
+}
+
+async function post(url, body) {
+  const r = await fetch(url, {
+    method: "POST",
+    headers: { "Content-Type": "application/json; charset=utf-8" },
+    body: JSON.stringify(body),
+  });
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(data.detail || ("HTTP " + r.status));
+  return data;
+}
+
+function showDraft(draft, result) {
+  $("draftbox").innerHTML = "";
+  if (!draft) return;
+  const box = document.createElement("div");
+  box.className = "draft";
+  const title = document.createElement("h3");
+  title.textContent = "Черновик заявки, приоритет: " + draft.urgency;
+  box.append(title);
+  if (result) {
+    const nums = document.createElement("p");
+    nums.textContent = "Оценка " + result.anomaly_score + ", уверенность " + result.confidence;
+    box.append(nums);
+  }
+  const list = document.createElement("ul");
+  for (const op of draft.operations) {
+    const li = document.createElement("li");
+    li.textContent = op;
+    list.append(li);
+  }
+  box.append(list);
+  const src = document.createElement("p");
+  src.textContent = "Источники: " + draft.references.map(r => r.manual + ", с. " + r.pdf_page).join("; ");
+  box.append(src);
+  const selection = current;
+  const send = document.createElement("button");
+  send.textContent = "Создать заявку в ТОиР";
+  send.onclick = async () => {
+    if (selection !== current) return;
+    send.disabled = true;
+    try {
+      const data = await post("/api/tickets", selection);
+      if (selection !== current) return;
+      bubble("Заявка " + data.ticket_id + " создана.", "bot");
+      $("draftbox").innerHTML = "";
+    } catch (e) {
+      send.disabled = false;
+      if (selection === current) bubble("Не удалось создать заявку: " + e.message, "bad");
+    }
+  };
+  box.append(send);
+  $("draftbox").append(box);
+}
+
+function fillSessions() {
+  const card = vehicles.find(v => v.vehicle_id === $("veh").value);
+  $("chk").innerHTML = "";
+  for (const s of card.sessions) {
+    const o = document.createElement("option");
+    o.value = s.session_id;
+    o.textContent = s.session_id + " · " + s.checked_at.slice(0, 16).replace("T", " ") + " · " + s.status;
+    $("chk").append(o);
+  }
+  selectCheck();
+}
+
+function selectCheck() {
+  current = { vehicle_id: $("veh").value, session_id: $("chk").value };
+  $("log").textContent = "";
+  showDraft(null, null);
+}
+
+$("veh").onchange = fillSessions;
+$("chk").onchange = selectCheck;
+
+$("run").onclick = async () => {
+  if (!current) return;
+  const selection = current;
+  $("log").innerHTML = "";
+  showDraft(null, null);
+  bubble("Проверить " + current.vehicle_id + ", " + current.session_id, "me");
+  const pending = bubble("Смотрю результат проверки…", "bot");
+  try {
+    const data = await post("/api/check", selection);
+    if (selection !== current) return;
+    pending.textContent = data.text;
+    pending.className = "msg " + (data.mode === "fixed" || data.doubtful ? "bad" : "bot");
+    showConfirmedQuotes(data.confirmed_quotes);
+    showDraft(data.draft, data.result);
+  } catch (e) {
+    pending.textContent = "Ошибка: " + e.message;
+    pending.className = "msg bad";
+  }
+};
+
+$("ask").onclick = async () => {
+  const text = $("q").value.trim();
+  if (!text || !current) return;
+  const selection = current;
+  bubble(text, "me");
+  $("q").value = "";
+  const pending = bubble("Ищу в руководстве…", "bot");
+  try {
+    const data = await post("/api/ask", { ...selection, text });
+    if (selection !== current) return;
+    pending.textContent = data.text;
+    showConfirmedQuotes(data.confirmed_quotes);
+    if (data.draft) showDraft(data.draft, null);
+  } catch (e) {
+    pending.textContent = "Ошибка: " + e.message;
+    pending.className = "msg bad";
+  }
+};
+
+fetch("/api/vehicles").then(r => r.json()).then(list => {
+  vehicles = list;
+  for (const v of list) {
+    const o = document.createElement("option");
+    o.value = v.vehicle_id;
+    o.textContent = v.label;
+    $("veh").append(o);
+  }
+  fillSessions();
+});
+</script>
+</html>
