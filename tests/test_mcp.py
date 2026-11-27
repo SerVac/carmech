@@ -43,7 +43,8 @@ def test_mcp_requires_known_session(tmp_path, monkeypatch):
     app = FastAPI()
     mcp.mount(app, token="secret")
     client = TestClient(app)
-    body = {"jsonrpc": "2.0", "id": 1, "method": "tools/list", "params": {}}
+    body = {"jsonrpc": "2.0", "id": 1, "method": "tools/call",
+            "params": {"name": "search_manual", "arguments": {}}}
     assert client.post("/mcp", json=body, headers={"Authorization": "Bearer secret"}).status_code == 404
 
 
@@ -90,3 +91,35 @@ def test_latest_draft_reads_what_mcp_saved(tmp_path, monkeypatch):
     store.save_draft("T792HO98", "S-0043", {"conclusion": "a"})
     store.save_draft("T792HO98", "S-0043", {"conclusion": "b"})
     assert store.latest_draft("T792HO98", "S-0043") == {"conclusion": "b"}
+
+
+def test_mcp_lists_tools_before_any_session(tmp_path, monkeypatch):
+    """OpenCode запрашивает каталог при подключении, до создания сессии."""
+    from fastapi import FastAPI
+    monkeypatch.setattr(store, "DB_PATH", tmp_path / "t.db")
+    app = FastAPI()
+    mcp.mount(app, token="secret")
+    body = {"jsonrpc": "2.0", "id": 1, "method": "tools/list", "params": {}}
+    r = TestClient(app).post("/mcp", json=body, headers={"Authorization": "Bearer secret"})
+    assert r.status_code == 200
+    assert [t["name"] for t in r.json()["result"]["tools"]] == ["get_diagnosis", "search_manual", "create_ticket"]
+
+
+def test_mcp_initialize_needs_no_session(tmp_path, monkeypatch):
+    from fastapi import FastAPI
+    monkeypatch.setattr(store, "DB_PATH", tmp_path / "t.db")
+    app = FastAPI()
+    mcp.mount(app, token="secret")
+    body = {"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {}}
+    r = TestClient(app).post("/mcp", json=body, headers={"Authorization": "Bearer secret"})
+    assert r.status_code == 200
+    assert r.json()["result"]["serverInfo"]["name"] == "carmech"
+
+
+def test_mcp_notification_is_202(tmp_path, monkeypatch):
+    from fastapi import FastAPI
+    monkeypatch.setattr(store, "DB_PATH", tmp_path / "t.db")
+    app = FastAPI()
+    mcp.mount(app, token="secret")
+    body = {"jsonrpc": "2.0", "method": "notifications/initialized", "params": {}}
+    assert TestClient(app).post("/mcp", json=body, headers={"Authorization": "Bearer secret"}).status_code == 202

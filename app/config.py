@@ -11,11 +11,14 @@ LLM_BASE_URL = os.environ.get("LLM_BASE_URL", "").rstrip("/")
 LLM_API_KEY = os.environ.get("LLM_API_KEY", "")
 LLM_MODEL = os.environ.get("LLM_MODEL", "")
 
-# Рантайм агента. opencode — основной (specs/2026-11-26-architecture-decision.md),
-# direct — запасной цикл в этом же процессе, если спайк OpenCode не пройден.
+# Рантайм агента. Спайк OpenCode V2 пройден (specs/2026-11-27-spike-result-and-state.md),
+# но по умолчанию direct: он не требует второго контейнера и проверен приёмкой.
 RUNTIME = os.environ.get("RUNTIME", "direct")
 OPENCODE_URL = os.environ.get("OPENCODE_URL", "http://opencode:4096").rstrip("/")
-OPENCODE_TOKEN = os.environ.get("OPENCODE_TOKEN", "")
+OPENCODE_PASSWORD = os.environ.get("OPENCODE_PASSWORD", "")
+OPENCODE_AGENT = os.environ.get("OPENCODE_AGENT", "mechanic")
+OPENCODE_DIRECTORY = os.environ.get("OPENCODE_DIRECTORY", "/workspace")
+OPENCODE_TIMEOUT = float(os.environ.get("OPENCODE_TIMEOUT", "120"))
 MCP_TOKEN = os.environ.get("MCP_TOKEN", "")
 
 DB_PATH = Path(os.environ.get("CARMECH_DB", ROOT / "carmech.db"))

@@ -1,6 +1,7 @@
 from fastapi.testclient import TestClient
 
 from app import clients, main, runtime, store
+from app.kb.index import PageIndex
 
 
 def test_vehicles_are_listed():
@@ -81,3 +82,43 @@ def test_check_rejects_unknown_vehicle(monkeypatch):
     monkeypatch.setattr(clients, "diagnose", not_found)
     r = TestClient(main.app).post("/api/check", json={"vehicle_id": "NOPE", "session_id": "S-0001"})
     assert r.status_code == 404
+
+
+def test_draft_from_check_reaches_the_ticket_endpoint(monkeypatch, tmp_path):
+    """Полный путь: поиск → черновик в ответе → кнопка → ТОиР. Корпус синтетический."""
+    monkeypatch.setattr(store, "DB_PATH", tmp_path / "t.db")
+    monkeypatch.setattr(clients, "diagnose", lambda v, s: {
+        "vehicle_id": v, "session_id": s, "status": "anomaly", "anomaly_type": "F02",
+        "anomaly_title": "Низкое давление масла", "anomaly_score": 0.85, "confidence": 0.91,
+        "signal_quality": "good", "description": "стук", "model_version": "mock-v1",
+    })
+    pages = PageIndex([{"manual": "236-3902150-Б РЭ", "page": 27,
+                        "text": "При низком давлении масла проверьте датчик давления и маслоприёмник."}])
+    monkeypatch.setattr(main, "INDEX", pages)
+
+    def fake_chat(messages, box):
+        box.call("search_manual", {"query": "низкое давление масла"})
+        box.call("create_ticket", {
+            "conclusion": "Низкое давление масла",
+            "operations": ["Проверить датчик давления"],
+            "spare_parts": [],
+            "references": [{"manual": "236-3902150-Б РЭ", "pdf_page": 27}],
+        })
+        return "см. с. 27"
+
+    monkeypatch.setattr(runtime, "chat", fake_chat)
+    sent = {}
+    monkeypatch.setattr(clients, "create_ticket",
+                        lambda p: sent.update(p) or {"ticket_id": "TKT-0042"})
+    client = TestClient(main.app)
+
+    checked = client.post("/api/check", json={"vehicle_id": "T792HO98", "session_id": "S-0043"})
+    assert checked.status_code == 200
+    draft = checked.json()["draft"]
+    assert draft["urgency"] == "high"
+    assert draft["anomaly_type"] == "F02"
+
+    ticket = client.post("/api/tickets", json={"vehicle_id": "T792HO98", "session_id": "S-0043"})
+    assert ticket.status_code == 200
+    assert ticket.json()["ticket_id"] == "TKT-0042"
+    assert sent["references"] == [{"manual": "236-3902150-Б РЭ", "pdf_page": 27}]

@@ -49,6 +49,11 @@ desktop.ini
 # OpenCode local state
 .opencode/
 
+# Состояние контейнера (SQLite)
+state/
+
 # Карточки машин нужны в репозитории: без них чистый клон не запускается
 !data/vehicles.json
 !data/fault_types.json
+
+opencode.jsonc

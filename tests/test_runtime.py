@@ -19,9 +19,10 @@ def test_switch_picks_opencode(monkeypatch):
     assert runtime.chat([{"role": "user", "content": "x"}], make_box()) == "через opencode"
 
 
-def test_unwritten_opencode_client_fails_loudly(monkeypatch):
+def test_missing_password_fails_loudly(monkeypatch):
     import pytest
     import app.opencode_client as oc
     monkeypatch.setattr(runtime, "RUNTIME", "opencode")
-    with pytest.raises(RuntimeError, match="спайк"):
+    monkeypatch.setattr(oc, "OPENCODE_PASSWORD", "")
+    with pytest.raises(RuntimeError, match="OPENCODE_PASSWORD"):
         oc.chat([{"role": "user", "content": "x"}], make_box())

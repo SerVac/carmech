@@ -7,10 +7,11 @@
 import json
 
 from fastapi import FastAPI, Request
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, Response
 
 from .config import MCP_TOKEN
 from .store import toolbox_for
+from .tools import SCHEMAS
 
 SESSION_KEY = "ai.opencode/sessionID"
 
@@ -28,7 +29,14 @@ def _tools(box) -> list[dict]:
              "inputSchema": s["function"]["parameters"]} for s in box.schemas()]
 
 
-def _dispatch(body: dict, box) -> dict:
+def _all_tools() -> list[dict]:
+    """Каталог без привязанной сессии. Что реально можно вызвать, режет box.call."""
+    return [{"name": s["function"]["name"],
+             "description": s["function"]["description"],
+             "inputSchema": s["function"]["parameters"]} for s in SCHEMAS.values()]
+
+
+def _dispatch(body: dict, box=None) -> dict:
     method = body.get("method")
     rpc_id = body.get("id")
     if method == "initialize":
@@ -36,7 +44,7 @@ def _dispatch(body: dict, box) -> dict:
                   "capabilities": {"tools": {}},
                   "serverInfo": {"name": "carmech", "version": "1"}}
     elif method == "tools/list":
-        result = {"tools": _tools(box)}
+        result = {"tools": _tools(box) if box is not None else _all_tools()}
     elif method == "tools/call":
         params = body.get("params") or {}
         answer = box.call(params.get("name", ""), params.get("arguments") or {})
@@ -60,8 +68,13 @@ def mount(app: FastAPI, token: str = MCP_TOKEN) -> None:
     def handle(request: Request, body: dict):
         if request.headers.get("Authorization") != f"Bearer {token}":
             return JSONResponse({"error": "unauthorized"}, status_code=401)
+        method = body.get("method") or ""
+        # Уведомления MCP не имеют ответа: 202 и пустое тело.
+        if method.startswith("notifications/"):
+            return Response(status_code=202)
         sid = _session_id(body)
         box = toolbox_for(sid) if sid else None
-        if box is None:
+        # OpenCode спрашивает initialize и tools/list при подключении, до создания сессии.
+        if box is None and method not in ("initialize", "tools/list"):
             return JSONResponse({"error": "unknown_session"}, status_code=404)
         return _dispatch(body, box)
