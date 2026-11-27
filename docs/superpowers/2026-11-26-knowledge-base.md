@@ -1,5 +1,7 @@
 # База знаний: план реализации
 
+> **Устарел.** Действует `docs/superpowers/plans/2026-11-26-carmech-mvp.md`, Task 5: лексический поиск по страницам без индекса, FTS5 и эмбеддингов. Из этого файла сохраняется только нормализация текста и проверка цитат. Решение — раздел 5 `specs/2026-11-26-architecture-decision.md`.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Собрать из шести PDF хранилище страниц, которое по двигателю и тексту возвращает не больше четырёх слотов либо честный промах и проверяет, что цитата и число есть на указанном листе.

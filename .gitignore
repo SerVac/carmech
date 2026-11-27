@@ -26,7 +26,7 @@ secrets/
 *.sqlite3
 *.sqlite-journal
 *.index
-data/
+data/*
 index/
 uploads/
 logs/
@@ -48,3 +48,7 @@ desktop.ini
 
 # OpenCode local state
 .opencode/
+
+# Карточки машин нужны в репозитории: без них чистый клон не запускается
+!data/vehicles.json
+!data/fault_types.json
