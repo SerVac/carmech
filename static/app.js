@@ -1,24 +1,17 @@
-const state = {
-  vehicles: [],
-  filtered: [],
-  current: null,
-  detail: null,
-  latest: null,
-  diagnosis: null,
-};
-
+const state = { vehicles: [], filtered: [], current: null, detail: null, latest: null, diagnosis: null, chatOpen: false };
+const voice = { Recognition: null, recognition: null, supported: false, listening: false, output: false, finalTranscript: "", hadError: false, stopTimer: null };
 const $ = (selector) => document.querySelector(selector);
 const $$ = (selector) => [...document.querySelectorAll(selector)];
-const escapeHtml = (value) => String(value ?? "").replace(/[&<>'"]/g, (ch) => ({
+const escapeHtml = (value) => String(value ?? "").replace(/[&<>'"]/g, (char) => ({
   "&": "&amp;", "<": "&lt;", ">": "&gt;", "'": "&#39;", '"': "&quot;",
-})[ch]);
+})[char]);
 
 async function api(path, options = {}) {
   const response = await fetch(path, {
     headers: { "Content-Type": "application/json", ...(options.headers || {}) },
     ...options,
   });
-  const data = await response.json().catch(() => ({ detail: "Сервер вернул некорректный ответ" }));
+  const data = await response.json().catch(() => ({ detail: "Не удалось прочитать ответ сервера" }));
   if (!response.ok) throw new Error(data.detail || `Ошибка ${response.status}`);
   return data;
 }
@@ -27,26 +20,149 @@ function showToast(message) {
   const toast = $("#toast");
   toast.textContent = message;
   toast.classList.remove("hidden");
-  window.clearTimeout(showToast.timer);
-  showToast.timer = window.setTimeout(() => toast.classList.add("hidden"), 3200);
+  clearTimeout(showToast.timer);
+  showToast.timer = setTimeout(() => toast.classList.add("hidden"), 3000);
 }
 
-function statusMeta(status) {
+function setVoiceStatus(text, mode = "") {
+  const element = $("#voice-status");
+  element.className = `voice-status ${mode}`.trim();
+  element.innerHTML = `<span></span>${escapeHtml(text)}`;
+}
+
+function initVoice() {
+  const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+  voice.Recognition = Recognition || null;
+  if ("speechSynthesis" in window) window.speechSynthesis.getVoices();
+  if (!Recognition) {
+    voice.supported = false;
+    $("#voice-input-button").disabled = true;
+    setVoiceStatus(window.isSecureContext ? "Голосовой ввод не поддерживается этим браузером" : "Для микрофона откройте HTTPS-адрес", "unsupported");
+    return;
+  }
+  voice.supported = true;
+  setVoiceStatus("Нажмите микрофон и задайте вопрос");
+}
+
+function createRecognitionSession() {
+  const recognition = new voice.Recognition();
+  recognition.lang = "ru-RU";
+  recognition.interimResults = true;
+  recognition.continuous = false;
+  recognition.maxAlternatives = 1;
+  recognition.onstart = () => {
+    voice.listening = true;
+    voice.hadError = false;
+    voice.finalTranscript = "";
+    $("#voice-input-button").classList.add("listening");
+    $("#voice-input-button").setAttribute("aria-label", "Остановить запись голоса");
+    setVoiceStatus("Слушаю… Говорите", "listening");
+    clearTimeout(voice.stopTimer);
+    voice.stopTimer = setTimeout(() => {
+      if (voice.listening && voice.recognition === recognition) recognition.stop();
+    }, 15000);
+  };
+  recognition.onresult = (event) => {
+    let interim = "";
+    for (let index = event.resultIndex; index < event.results.length; index += 1) {
+      const text = event.results[index][0].transcript.trim();
+      if (event.results[index].isFinal) voice.finalTranscript = `${voice.finalTranscript} ${text}`.trim();
+      else interim = `${interim} ${text}`.trim();
+    }
+    $("#chat-input").value = `${voice.finalTranscript} ${interim}`.trim();
+    setVoiceStatus(interim || voice.finalTranscript || "Слушаю…", "listening");
+  };
+  recognition.onerror = (event) => {
+    voice.hadError = true;
+    const messages = {
+      "not-allowed": "Разрешите браузеру доступ к микрофону",
+      "service-not-allowed": "Голосовой ввод запрещён в настройках браузера",
+      "audio-capture": "Микрофон не найден",
+      "no-speech": "Речь не распознана. Попробуйте ещё раз",
+      network: "Ошибка сервиса распознавания речи",
+    };
+    const message = messages[event.error] || "Не удалось распознать речь";
+    setVoiceStatus(message, "unsupported");
+    showToast(message);
+  };
+  recognition.onend = () => {
+    clearTimeout(voice.stopTimer);
+    voice.stopTimer = null;
+    voice.listening = false;
+    if (voice.recognition === recognition) voice.recognition = null;
+    $("#voice-input-button").classList.remove("listening");
+    $("#voice-input-button").setAttribute("aria-label", "Задать вопрос голосом");
+    const transcript = voice.finalTranscript.trim() || $("#chat-input").value.trim();
+    if (!voice.hadError && transcript && !$("#chat-input").disabled) {
+      $("#chat-input").value = transcript;
+      setVoiceStatus("Вопрос распознан и отправляется");
+      setTimeout(() => $("#chat-form").requestSubmit(), 250);
+    } else if (!voice.hadError) {
+      setVoiceStatus("Нажмите микрофон и задайте вопрос");
+    }
+  };
+  return recognition;
+}
+
+function toggleVoiceInput() {
+  if (!voice.supported || !voice.Recognition || $("#voice-input-button").disabled) return;
+  if (voice.listening && voice.recognition) {
+    voice.recognition.stop();
+    return;
+  }
+  if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+  $("#chat-input").value = "";
+  voice.finalTranscript = "";
+  voice.hadError = false;
+  voice.recognition = createRecognitionSession();
+  try {
+    voice.recognition.start();
+  } catch (error) {
+    voice.recognition = null;
+    voice.listening = false;
+    setVoiceStatus("Не удалось включить микрофон. Нажмите ещё раз", "unsupported");
+  }
+}
+
+function speak(text) {
+  if (!voice.output || !("speechSynthesis" in window) || !text) return;
+  window.speechSynthesis.cancel();
+  const utterance = new SpeechSynthesisUtterance(text.replace(/\bF\d{2}\b/g, "код неисправности"));
+  utterance.lang = "ru-RU";
+  utterance.rate = .95;
+  const russianVoice = window.speechSynthesis.getVoices().find((item) => item.lang.toLowerCase().startsWith("ru"));
+  if (russianVoice) utterance.voice = russianVoice;
+  window.speechSynthesis.resume();
+  window.speechSynthesis.speak(utterance);
+}
+
+function toggleVoiceOutput() {
+  voice.output = !voice.output;
+  const button = $("#voice-output-button");
+  button.classList.toggle("active", voice.output);
+  button.setAttribute("aria-pressed", String(voice.output));
+  button.setAttribute("aria-label", voice.output ? "Выключить озвучивание ответов" : "Включить озвучивание ответов");
+  if (!voice.output && "speechSynthesis" in window) window.speechSynthesis.cancel();
+  showToast(voice.output ? "Ответы будут озвучиваться" : "Озвучивание выключено");
+  if (voice.output) speak("Озвучивание ответов включено");
+}
+
+function statusInfo(status) {
   return ({
-    normal: { label: "Норма", className: "normal" },
-    anomaly: { label: "Есть отклонение", className: "anomaly" },
-    check_failed: { label: "Нужна перезапись", className: "check-failed" },
-  })[status] || { label: "Нет данных", className: "neutral" };
+    normal: { label: "Норма", css: "normal" },
+    anomaly: { label: "Отклонение", css: "anomaly" },
+    check_failed: { label: "Плохая запись", css: "failed" },
+  })[status] || { label: "Нет данных", css: "failed" };
 }
 
 function qualityLabel(value) {
-  return ({ good: "Хорошее", acceptable: "Допустимое", bad: "Низкое" })[value] || "Не определено";
+  return ({ good: "Хорошее", acceptable: "Допустимое", bad: "Плохое" })[value] || "Не определено";
 }
 
 function formatDate(value, withTime = false) {
   if (!value) return "—";
   const options = withTime
-    ? { day: "2-digit", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit" }
+    ? { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" }
     : { day: "2-digit", month: "short", year: "numeric" };
   return new Intl.DateTimeFormat("ru-RU", options).format(new Date(value));
 }
@@ -59,37 +175,35 @@ async function loadVehicles() {
   const data = await api("/api/vehicles");
   state.vehicles = data.items;
   state.filtered = data.items;
-  $("#vehicle-count").textContent = `${data.items.length} автомобилей`;
-  $("#welcome-vehicle-count").textContent = data.items.length;
+  $("#vehicle-count").textContent = `${data.items.length} машин`;
   renderVehicleList();
 }
 
 function renderVehicleList() {
   const list = $("#vehicle-list");
   if (!state.filtered.length) {
-    list.innerHTML = '<div class="vehicle-list-empty"><strong>Ничего не найдено</strong><span>Измените поисковый запрос</span></div>';
+    list.innerHTML = '<div class="vehicle-list-empty">Машина не найдена</div>';
     return;
   }
-  list.innerHTML = state.filtered.map((item) => {
-    const status = statusMeta(item.latest_status);
-    const selected = state.current === item.vehicle_id ? "selected" : "";
-    return `<button class="vehicle-option ${selected}" type="button" data-id="${escapeHtml(item.vehicle_id)}">
+  list.innerHTML = state.filtered.map((vehicle) => {
+    const status = statusInfo(vehicle.latest_status);
+    return `<button class="vehicle-option ${state.current === vehicle.vehicle_id ? "selected" : ""}" type="button" data-id="${escapeHtml(vehicle.vehicle_id)}">
       <span class="vehicle-option-icon">▰</span>
-      <span class="vehicle-option-main"><strong>${escapeHtml(item.vehicle_id)}</strong><small>${escapeHtml(item.brand)} ${escapeHtml(item.model)} · ${escapeHtml(item.engine_model)}</small></span>
-      <span class="vehicle-option-status ${status.className}"><i></i>${escapeHtml(status.label)}</span>
-      <span class="option-arrow">→</span>
+      <span class="vehicle-option-main"><strong>${escapeHtml(vehicle.vehicle_id)}</strong><small>${escapeHtml(vehicle.brand)} ${escapeHtml(vehicle.model)} · ${escapeHtml(vehicle.engine_model)}</small></span>
+      <span class="vehicle-status ${status.css}">${escapeHtml(status.label)}</span>
     </button>`;
   }).join("");
   $$(".vehicle-option").forEach((button) => button.addEventListener("click", () => selectVehicle(button.dataset.id)));
 }
 
 function openVehicleModal() {
-  $("#vehicle-modal").classList.remove("hidden");
-  document.body.classList.add("modal-open");
   state.filtered = state.vehicles;
   $("#vehicle-search").value = "";
+  $("#vehicle-count").textContent = `${state.vehicles.length} машин`;
   renderVehicleList();
-  window.setTimeout(() => $("#vehicle-search").focus(), 50);
+  $("#vehicle-modal").classList.remove("hidden");
+  document.body.classList.add("modal-open");
+  setTimeout(() => $("#vehicle-search").focus(), 80);
 }
 
 function closeVehicleModal() {
@@ -97,224 +211,214 @@ function closeVehicleModal() {
   document.body.classList.remove("modal-open");
 }
 
+function openChat() {
+  if (!state.diagnosis) return;
+  state.chatOpen = true;
+  $("#chat-section").classList.remove("hidden");
+  document.body.classList.add("chat-open");
+  const feed = $("#chat-feed");
+  requestAnimationFrame(() => { feed.scrollTop = feed.scrollHeight; });
+}
+
+function closeChat() {
+  state.chatOpen = false;
+  $("#chat-section").classList.add("hidden");
+  document.body.classList.remove("chat-open");
+  if (voice.listening && voice.recognition) voice.recognition.stop();
+  if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+}
+
 async function selectVehicle(vehicleId) {
-  state.current = vehicleId;
-  state.diagnosis = null;
   try {
+    closeChat();
+    state.current = vehicleId;
+    state.diagnosis = null;
     state.detail = await api(`/api/vehicles/${encodeURIComponent(vehicleId)}`);
     state.latest = state.detail.sessions[0] || null;
-    populateVehicleWorkspace();
-    resetAnalysis();
-    renderVehicleList();
+    fillVehicleCard();
+    renderTrend();
+    resetResult();
     closeVehicleModal();
-    $("#welcome-state").classList.add("hidden");
-    $("#vehicle-workspace").classList.remove("hidden");
+    $("#empty-state").classList.add("hidden");
+    $("#workspace").classList.remove("hidden");
     window.scrollTo({ top: 0, behavior: "smooth" });
   } catch (error) {
     showToast(error.message);
   }
 }
 
-function populateVehicleWorkspace() {
+function fillVehicleCard() {
   const vehicle = state.detail;
   const latest = state.latest;
-  $("#header-vehicle-name").textContent = vehicle.vehicle_id;
-  $("#vehicle-title").textContent = `${vehicle.brand} ${vehicle.model}`;
-  $("#vehicle-subtitle").textContent = `Карточка автомобиля · двигатель ${vehicle.engine_model}`;
   $("#vehicle-number").textContent = vehicle.vehicle_id;
-  $("#vehicle-model").textContent = `${vehicle.brand} ${vehicle.model}`;
+  $("#vehicle-name").textContent = `${vehicle.brand} ${vehicle.model}`;
   $("#vehicle-engine").textContent = vehicle.engine_model;
-  $("#vehicle-last-date").textContent = latest ? formatDate(latest.created_at, true) : "Нет измерений";
-  $("#latest-session-badge").textContent = latest?.session_id || "Нет сессии";
-  $("#measurement-meta").textContent = latest
-    ? `${formatDate(latest.created_at, true)} · ML ${latest.model_version}`
-    : "Для автомобиля ещё нет записей";
-  $("#raw-quality-badge").textContent = latest ? "Запись получена" : "Нет записи";
+  $("#vehicle-date").textContent = latest ? formatDate(latest.created_at, true) : "Нет записей";
+  $("#session-title").textContent = latest ? `Сессия ${latest.session_id}` : "Нет записи";
+  $("#recording-date").textContent = latest ? `${formatDate(latest.created_at, true)} · ${latest.model_version}` : "—";
   $("#diagnose-button").disabled = !latest;
-  renderTrend();
-  renderHistory();
 }
 
 function renderTrend() {
   const sessions = [...state.detail.sessions].reverse().slice(-4);
   const valid = sessions.filter((item) => item.anomaly_score != null);
-  const latestValid = valid.at(-1);
-  const previousValid = valid.at(-2);
-  $("#chart-current-value").textContent = latestValid ? percent(latestValid.anomaly_score) : "—";
-
-  const deltaElement = $("#chart-delta");
-  if (latestValid && previousValid) {
-    const difference = Math.round((latestValid.anomaly_score - previousValid.anomaly_score) * 100);
-    deltaElement.textContent = `${difference > 0 ? "↑" : difference < 0 ? "↓" : "→"} ${Math.abs(difference)} п.п. к прошлому`;
-    deltaElement.className = `delta ${difference > 0 ? "up" : difference < 0 ? "down" : "neutral"}`;
+  const current = valid.at(-1);
+  const previous = valid.at(-2);
+  $("#trend-value").textContent = current ? percent(current.anomaly_score) : "—";
+  const delta = $("#trend-delta");
+  if (current && previous) {
+    const difference = Math.round((current.anomaly_score - previous.anomaly_score) * 100);
+    delta.textContent = `${difference > 0 ? "↑" : difference < 0 ? "↓" : "→"} ${Math.abs(difference)} п.п.`;
+    delta.className = difference > 0 ? "up" : difference < 0 ? "down" : "";
   } else {
-    deltaElement.textContent = "Недостаточно данных";
-    deltaElement.className = "delta neutral";
+    delta.textContent = "Нет сравнения";
+    delta.className = "";
   }
 
   const svg = $("#trend-chart");
   if (!sessions.length) {
-    svg.innerHTML = '<text x="380" y="115" text-anchor="middle" class="chart-empty">Нет истории измерений</text>';
+    svg.innerHTML = '<text x="320" y="105" text-anchor="middle" class="axis-text">Нет измерений</text>';
     return;
   }
-
-  const left = 54;
-  const right = 724;
-  const top = 24;
-  const bottom = 178;
-  const xFor = (index) => sessions.length === 1 ? (left + right) / 2 : left + index * ((right - left) / (sessions.length - 1));
-  const yFor = (value) => bottom - Math.max(0, Math.min(1, value)) * (bottom - top);
-  const validPoints = sessions.map((item, index) => item.anomaly_score == null ? null : { x: xFor(index), y: yFor(item.anomaly_score), item }).filter(Boolean);
-  const linePoints = validPoints.map((point) => `${point.x},${point.y}`).join(" ");
-  const areaPoints = validPoints.length > 1 ? `${validPoints[0].x},${bottom} ${linePoints} ${validPoints.at(-1).x},${bottom}` : "";
-  const thresholdY = yFor(.6);
-  let markup = "";
-  [0, .25, .5, .75, 1].forEach((tick) => {
-    const y = yFor(tick);
-    markup += `<line x1="${left}" y1="${y}" x2="${right}" y2="${y}" class="grid-line"/><text x="38" y="${y + 4}" text-anchor="end" class="axis-label">${Math.round(tick * 100)}%</text>`;
+  const left = 46, right = 608, top = 25, bottom = 162;
+  const x = (index) => sessions.length === 1 ? 320 : left + index * ((right - left) / (sessions.length - 1));
+  const y = (value) => bottom - Math.max(0, Math.min(1, value)) * (bottom - top);
+  const points = sessions.map((item, index) => item.anomaly_score == null ? null : ({ x: x(index), y: y(item.anomaly_score), item })).filter(Boolean);
+  const polyline = points.map((point) => `${point.x},${point.y}`).join(" ");
+  const area = points.length > 1 ? `${points[0].x},${bottom} ${polyline} ${points.at(-1).x},${bottom}` : "";
+  let content = "";
+  [0, .5, 1].forEach((tick) => {
+    const ty = y(tick);
+    content += `<line x1="${left}" y1="${ty}" x2="${right}" y2="${ty}" class="grid-line"/><text x="36" y="${ty + 4}" text-anchor="end" class="axis-text">${tick * 100}%</text>`;
   });
-  markup += `<line x1="${left}" y1="${thresholdY}" x2="${right}" y2="${thresholdY}" class="threshold-line"/>`;
-  if (areaPoints) markup += `<polygon points="${areaPoints}" class="chart-area"/>`;
-  if (linePoints) markup += `<polyline points="${linePoints}" class="chart-line"/>`;
+  content += `<line x1="${left}" y1="${y(.6)}" x2="${right}" y2="${y(.6)}" class="limit-line"/>`;
+  if (area) content += `<polygon points="${area}" class="chart-area"/>`;
+  if (polyline) content += `<polyline points="${polyline}" class="chart-line"/>`;
   sessions.forEach((item, index) => {
-    const x = xFor(index);
+    const px = x(index);
     const date = new Intl.DateTimeFormat("ru-RU", { day: "2-digit", month: "short" }).format(new Date(item.created_at));
-    markup += `<text x="${x}" y="211" text-anchor="middle" class="axis-date">${date}</text>`;
+    content += `<text x="${px}" y="198" text-anchor="middle" class="axis-text">${date}</text>`;
     if (item.anomaly_score == null) {
-      markup += `<circle cx="${x}" cy="${bottom}" r="6" class="chart-missing"/><text x="${x}" y="${bottom - 13}" text-anchor="middle" class="missing-label">сбой</text>`;
+      content += `<circle cx="${px}" cy="${bottom}" r="8" class="chart-failed"/><text x="${px}" y="${bottom - 15}" text-anchor="middle" class="failed-text">сбой</text>`;
     } else {
-      const y = yFor(item.anomaly_score);
-      const hot = item.anomaly_score >= .6 ? " hot" : "";
-      markup += `<circle cx="${x}" cy="${y}" r="7" class="chart-point${hot}"/><circle cx="${x}" cy="${y}" r="3" class="chart-point-core"/><text x="${x}" y="${y - 15}" text-anchor="middle" class="point-value">${Math.round(item.anomaly_score * 100)}%</text>`;
+      const py = y(item.anomaly_score);
+      content += `<circle cx="${px}" cy="${py}" r="9" class="chart-point ${item.anomaly_score >= .6 ? "alert" : ""}"/><circle cx="${px}" cy="${py}" r="3" class="chart-core"/><text x="${px}" y="${py - 16}" text-anchor="middle" class="point-text">${Math.round(item.anomaly_score * 100)}%</text>`;
     }
   });
-  svg.innerHTML = markup;
+  svg.innerHTML = content;
 }
 
-function renderHistory() {
-  const sessions = state.detail.sessions;
-  $("#history-count").textContent = `${sessions.length} измерения`;
-  $("#history-list").innerHTML = sessions.map((item, index) => {
-    const status = statusMeta(item.status);
-    return `<div class="history-item ${index === 0 ? "latest" : ""}">
-      <span class="history-status ${status.className}"></span>
-      <span><strong>${escapeHtml(item.session_id)}${index === 0 ? " · последнее" : ""}</strong><small>${escapeHtml(formatDate(item.created_at, true))}</small></span>
-      <span><strong>${item.anomaly_score == null ? "—" : percent(item.anomaly_score)}</strong><small>${escapeHtml(status.label)}</small></span>
-    </div>`;
-  }).join("");
-}
-
-function resetAnalysis() {
-  const resultSection = $("#result-section");
-  resultSection.classList.add("locked");
-  $("#result-subtitle").textContent = "Сначала выполните анализ последнего измерения";
-  $("#analysis-status-badge").className = "analysis-status waiting";
-  $("#analysis-status-badge").textContent = "Ожидает анализа";
-  $("#result-card").className = "result-placeholder";
-  $("#result-card").innerHTML = '<div class="locked-result-icon">⌁</div><strong>Результат пока недоступен</strong><p>Нажмите «Анализировать запись» в блоке выше.</p>';
-  $("#vehicle-health-pill").className = "health-pill neutral";
-  $("#vehicle-health-pill").textContent = "Нет анализа";
+function resetResult() {
+  $("#result-section").classList.add("hidden");
+  $("#result-caption").textContent = "Сначала проверьте запись";
+  $("#result-state").className = "result-state waiting";
+  $("#result-state").textContent = "Ожидание";
+  $("#result-content").className = "locked-content";
+  $("#result-content").innerHTML = '<span>⌁</span><strong>Результата пока нет</strong><p>Нажмите «Проверить запись» выше.</p>';
   lockChat();
 }
 
 function lockChat() {
-  $("#chat-context").classList.add("locked-context");
-  $("#chat-context-title").textContent = "Ожидается анализ записи";
-  $("#chat-suggestions").classList.add("hidden");
+  closeChat();
+  $("#chat-entry").classList.add("hidden");
+  $("#chat-context").textContent = "Станет доступно после проверки";
+  $("#chat-entry-context").textContent = "Разобрать результат и план ремонта";
+  $("#chat-vehicle").textContent = "—";
+  $("#chat-diagnosis").textContent = "—";
+  $("#quick-questions").classList.add("hidden");
   $("#chat-input").disabled = true;
-  $("#chat-input").placeholder = "Сначала запустите анализ…";
-  $("#chat-submit").disabled = true;
-  $("#chat-feed").innerHTML = '<div class="message agent"><div class="message-avatar">AI</div><div><span class="message-author">ИИ-механик</span><div class="bubble">После анализа я помогу разобраться с найденным дефектом и подберу действия по техническому руководству.</div></div></div>';
-}
-
-function unlockChat(diagnosis) {
-  const status = statusMeta(diagnosis.status);
-  $("#chat-context").classList.remove("locked-context");
-  $("#chat-context-title").textContent = diagnosis.anomaly_title || status.label;
-  $("#chat-input").disabled = false;
-  $("#chat-input").placeholder = "Спросите, как устранить дефект…";
-  $("#chat-submit").disabled = false;
-  $("#chat-suggestions").classList.toggle("hidden", diagnosis.status === "check_failed");
+  $("#chat-input").placeholder = "Сначала проверьте запись";
+  $("#voice-input-button").disabled = true;
+  $("#chat-send").disabled = true;
+  if (voice.listening && voice.recognition) voice.recognition.stop();
+  if (voice.supported) setVoiceStatus("Сначала проверьте запись");
+  $("#chat-feed").innerHTML = '<div class="message assistant"><span class="message-icon">AI</span><div>После диагностики я подскажу, что проверить и как устранить неисправность.</div></div>';
 }
 
 function renderReferences(references = []) {
-  return references.map((reference) => `<div class="reference-card"><span class="reference-icon">§</span><span><strong>${escapeHtml(reference.manual)}</strong><small>PDF · страница ${escapeHtml(reference.pdf_page)}</small></span></div>`).join("");
+  return references.map((reference) => `<div class="reference"><strong>${escapeHtml(reference.manual)}</strong><small>Страница PDF: ${escapeHtml(reference.pdf_page)}</small></div>`).join("");
 }
 
 function renderDiagnosis(result) {
   state.diagnosis = result;
   const diagnosis = result.diagnosis;
-  const status = statusMeta(diagnosis.status);
-  const references = result.evidence?.references || [];
+  const status = statusInfo(diagnosis.status);
   const operations = result.evidence?.operations || [];
-  const quality = qualityLabel(diagnosis.signal_quality);
-  const confidenceValue = diagnosis.confidence == null ? 0 : Math.round(diagnosis.confidence * 100);
-
-  $("#result-section").classList.remove("locked");
-  $("#result-subtitle").textContent = `Сессия ${diagnosis.session_id} · модель ${diagnosis.model_version}`;
-  $("#analysis-status-badge").className = `analysis-status ${status.className}`;
-  $("#analysis-status-badge").textContent = "Анализ завершён";
-  $("#vehicle-health-pill").className = `health-pill ${status.className}`;
-  $("#vehicle-health-pill").textContent = status.label;
-
-  const resultIcon = diagnosis.status === "normal" ? "✓" : diagnosis.status === "anomaly" ? "!" : "×";
+  const references = result.evidence?.references || [];
+  const icon = diagnosis.status === "normal" ? "✓" : diagnosis.status === "anomaly" ? "!" : "×";
   const title = diagnosis.anomaly_title || status.label;
-  $("#result-card").className = `diagnosis-result ${status.className}`;
-  $("#result-card").innerHTML = `
-    <div class="diagnosis-summary">
-      <span class="diagnosis-icon">${resultIcon}</span>
-      <div><small>Заключение системы</small><h3>${escapeHtml(title)}</h3><p>${escapeHtml(result.message)}</p></div>
+  const confidence = diagnosis.confidence == null ? "—" : percent(diagnosis.confidence);
+
+  $("#result-section").classList.remove("hidden", "locked");
+  $("#result-caption").textContent = `Сессия ${diagnosis.session_id}`;
+  $("#result-state").className = `result-state ${status.css}`;
+  $("#result-state").textContent = status.label;
+  $("#result-content").className = `diagnosis ${status.css}`;
+  $("#result-content").innerHTML = `
+    <div class="diagnosis-head"><span class="diagnosis-icon">${icon}</span><div><small>Заключение</small><h2>${escapeHtml(title)}</h2><p>${escapeHtml(result.message)}</p></div></div>
+    <div class="metrics">
+      <div class="metric"><span>Проверка</span><strong>${diagnosis.status === "check_failed" ? "Не выполнена" : "Успешно"}</strong></div>
+      <div class="metric"><span>Уверенность</span><strong>${confidence}</strong></div>
+      <div class="metric full"><span>Качество записи</span><strong>${escapeHtml(qualityLabel(diagnosis.signal_quality))}</strong></div>
     </div>
-    <div class="result-metrics">
-      <div class="result-metric"><span class="ring" style="--value:100"><i>100%</i></span><div><small>Диагностика</small><strong>Выполнена успешно</strong></div></div>
-      <div class="result-metric"><span class="ring" style="--value:${confidenceValue}"><i>${confidenceValue || "—"}%</i></span><div><small>Уверенность модели</small><strong>${confidenceValue >= 80 ? "Высокая" : confidenceValue >= 60 ? "Средняя" : "Низкая"}</strong></div></div>
-      <div class="result-metric"><span class="quality-icon ${escapeHtml(diagnosis.signal_quality)}">≋</span><div><small>Качество записи</small><strong>${escapeHtml(quality)}</strong></div></div>
-    </div>
-    ${diagnosis.status === "anomaly" ? `<div class="defect-details"><div class="detail-row"><span>Тип дефекта</span><strong>${escapeHtml(diagnosis.anomaly_type)} · ${escapeHtml(diagnosis.anomaly_title)}</strong></div><div class="detail-row"><span>Оценка отклонения</span><strong>${percent(diagnosis.anomaly_score)}</strong></div></div>` : ""}
-    ${operations.length ? `<div class="recommendation-block"><div class="recommendation-heading"><span>AI</span><div><strong>Рекомендуемые проверки</strong><small>Сформировано по руководству ${escapeHtml(state.detail.engine_model)}</small></div></div><ol>${operations.map((operation) => `<li>${escapeHtml(operation)}</li>`).join("")}</ol>${renderReferences(references)}</div>` : ""}
-    ${result.can_create_ticket ? '<button id="ticket-button" class="button ticket-button" type="button">Создать заявку на дефектовку <span>→</span></button>' : ""}`;
+    ${operations.length ? `<div class="steps"><strong>Что проверить</strong><ol>${operations.map((operation) => `<li>${escapeHtml(operation)}</li>`).join("")}</ol>${renderReferences(references)}</div>` : ""}
+    ${result.can_create_ticket ? '<button id="ticket-button" class="ticket-button" type="button">Создать заявку на ремонт</button>' : ""}`;
 
   $("#ticket-button")?.addEventListener("click", createTicket);
   unlockChat(diagnosis);
-  appendMessage("agent", result.message, "Результат диагностики");
-  if (references.length) appendReferences(references);
+  appendMessage("assistant", result.message, "Результат проверки");
+  if (references.length) appendChatReferences(references);
+}
+
+function unlockChat(diagnosis) {
+  const diagnosisName = diagnosis.anomaly_title || statusInfo(diagnosis.status).label;
+  $("#chat-entry").classList.remove("hidden");
+  $("#chat-context").textContent = `${state.current} · ${diagnosisName}`;
+  $("#chat-entry-context").textContent = diagnosisName;
+  $("#chat-vehicle").textContent = state.current;
+  $("#chat-diagnosis").textContent = diagnosisName;
+  $("#chat-input").disabled = false;
+  $("#chat-input").placeholder = "Напишите вопрос…";
+  $("#voice-input-button").disabled = !voice.supported;
+  $("#chat-send").disabled = false;
+  if (voice.supported) setVoiceStatus("Нажмите микрофон и задайте вопрос");
+  $("#quick-questions").classList.toggle("hidden", diagnosis.status === "check_failed");
 }
 
 async function runDiagnosis() {
   if (!state.current || !state.latest) return;
   const button = $("#diagnose-button");
-  const label = button.querySelector(".button-label");
   button.disabled = true;
   button.classList.add("loading");
-  label.textContent = "Анализируем запись";
+  button.querySelector(".button-text").textContent = "Проверяем…";
   try {
     const result = await api("/api/diagnose", {
       method: "POST",
       body: JSON.stringify({ vehicle_id: state.current, session_id: state.latest.session_id }),
     });
     renderDiagnosis(result);
-    $("#result-section").scrollIntoView({ behavior: "smooth", block: "center" });
+    $("#result-section").scrollIntoView({ behavior: "smooth", block: "start" });
   } catch (error) {
     showToast(error.message);
   } finally {
     button.disabled = false;
     button.classList.remove("loading");
-    label.textContent = "Анализировать повторно";
+    button.querySelector(".button-text").textContent = "Проверить ещё раз";
   }
 }
 
 function appendMessage(role, text, label = "") {
   const feed = $("#chat-feed");
-  const content = role === "agent"
-    ? `<div class="message-avatar">AI</div><div><span class="message-author">ИИ-механик</span><div class="bubble">${label ? `<span class="tool-label">${escapeHtml(label)}</span>` : ""}${escapeHtml(text)}</div></div>`
-    : `<div><div class="bubble">${escapeHtml(text)}</div></div>`;
-  feed.insertAdjacentHTML("beforeend", `<div class="message ${role}">${content}</div>`);
+  const body = `<div>${label ? `<span class="tool-label">${escapeHtml(label)}</span>` : ""}${escapeHtml(text)}</div>`;
+  const icon = role === "assistant" ? '<span class="message-icon">AI</span>' : "";
+  feed.insertAdjacentHTML("beforeend", `<div class="message ${role}">${icon}${body}</div>`);
   feed.scrollTop = feed.scrollHeight;
+  if (role === "assistant") speak(text);
 }
 
-function appendReferences(references) {
+function appendChatReferences(references) {
   const feed = $("#chat-feed");
-  feed.insertAdjacentHTML("beforeend", `<div class="chat-reference-list">${renderReferences(references)}</div>`);
+  feed.insertAdjacentHTML("beforeend", `<div class="chat-references">${renderReferences(references)}</div>`);
   feed.scrollTop = feed.scrollHeight;
 }
 
@@ -326,86 +430,81 @@ async function sendChat(event) {
   appendMessage("user", message);
   input.value = "";
   input.disabled = true;
-  $("#chat-submit").disabled = true;
+  $("#voice-input-button").disabled = true;
+  $("#chat-send").disabled = true;
   try {
     const result = await api("/api/chat", {
       method: "POST",
       body: JSON.stringify({ vehicle_id: state.current, session_id: state.latest.session_id, message }),
     });
-    appendMessage("agent", result.message, result.tool === "knowledge" ? "Поиск по руководству" : "Инструмент диагностики");
-    if (result.evidence?.references?.length) appendReferences(result.evidence.references);
-    if (result.ticket) showToast(`Создана заявка ${result.ticket.ticket_id}`);
+    appendMessage("assistant", result.message, result.tool === "knowledge" ? "По руководству" : "Диагностика");
+    if (result.evidence?.references?.length) appendChatReferences(result.evidence.references);
   } catch (error) {
-    appendMessage("agent", error.message, "Ошибка");
+    appendMessage("assistant", error.message, "Ошибка");
   } finally {
     input.disabled = false;
-    $("#chat-submit").disabled = false;
+    $("#voice-input-button").disabled = !voice.supported;
+    $("#chat-send").disabled = false;
     input.focus();
   }
 }
 
 async function createTicket() {
   const button = $("#ticket-button");
-  if (button) { button.disabled = true; button.textContent = "Создаём заявку…"; }
+  button.disabled = true;
+  button.textContent = "Создаём заявку…";
   try {
     const result = await api("/api/tickets", {
       method: "POST",
       body: JSON.stringify({ vehicle_id: state.current, session_id: state.latest.session_id }),
     });
+    button.textContent = `Заявка ${result.ticket_id} создана`;
+    button.classList.add("created");
     showToast(`Заявка ${result.ticket_id} создана`);
-    appendMessage("agent", `Заявка ${result.ticket_id} передана в ТОиР. Приоритет: ${result.payload.urgency}.`, "Заявка на дефектовку");
-    if (button) { button.textContent = `Заявка ${result.ticket_id} создана`; button.classList.add("created"); }
+    appendMessage("assistant", `Заявка ${result.ticket_id} передана в систему ремонта.`, "Заявка создана");
   } catch (error) {
+    button.disabled = false;
+    button.textContent = "Повторить создание заявки";
     showToast(error.message);
-    if (button) { button.disabled = false; button.textContent = "Повторить создание заявки"; }
   }
-}
-
-async function loadDashboard() {
-  const data = await api("/api/dashboard");
-  const cards = [
-    ["ready", "Готовы к работе", "Норма"],
-    ["attention", "Требуют внимания", "Проверить"],
-    ["quarantine", "Карантин", "Не выпускать"],
-    ["check_failed", "Нужна перезапись", "Сбой сигнала"],
-  ];
-  $("#fleet-stats").innerHTML = cards.map(([key, title, hint]) => `<div class="fleet-stat ${key}"><small>${title}</small><strong>${data.counts[key]}</strong><span>${hint}</span></div>`).join("");
-  $("#priority-list").innerHTML = data.priority.length
-    ? data.priority.map((item) => `<button class="priority-row" type="button" data-id="${escapeHtml(item.vehicle_id)}"><span><strong>${escapeHtml(item.vehicle_id)}</strong><small>${escapeHtml(item.brand)} ${escapeHtml(item.model)}</small></span><span>${escapeHtml(item.engine_model)}</span><strong>${percent(item.latest_score)}</strong><span class="priority-pill ${escapeHtml(item.fleet_status)}">${item.fleet_status === "quarantine" ? "Карантин" : "Внимание"}</span><i>→</i></button>`).join("")
-    : '<div class="priority-empty">Приоритетных машин нет</div>';
-  $$(".priority-row").forEach((row) => row.addEventListener("click", async () => { switchView("mechanic"); await selectVehicle(row.dataset.id); }));
-}
-
-function switchView(view) {
-  $$(".nav-item").forEach((button) => button.classList.toggle("active", button.dataset.view === view));
-  $("#mechanic-view").classList.toggle("hidden", view !== "mechanic");
-  $("#fleet-view").classList.toggle("hidden", view !== "fleet");
-  if (view === "fleet") loadDashboard().catch((error) => showToast(error.message));
 }
 
 $("#vehicle-search").addEventListener("input", (event) => {
   const query = event.target.value.trim().toLowerCase();
-  state.filtered = state.vehicles.filter((item) => `${item.vehicle_id} ${item.brand} ${item.model} ${item.engine_model}`.toLowerCase().includes(query));
-  $("#vehicle-count").textContent = `${state.filtered.length} из ${state.vehicles.length} автомобилей`;
+  state.filtered = state.vehicles.filter((vehicle) => `${vehicle.vehicle_id} ${vehicle.brand} ${vehicle.model} ${vehicle.engine_model}`.toLowerCase().includes(query));
+  $("#vehicle-count").textContent = `${state.filtered.length} из ${state.vehicles.length} машин`;
   renderVehicleList();
 });
 
-[$("#welcome-select-button"), $("#change-vehicle-button"), $("#header-vehicle-button")].forEach((button) => button.addEventListener("click", openVehicleModal));
+[$("#empty-select-button"), $("#change-vehicle-button")].forEach((button) => button.addEventListener("click", openVehicleModal));
 $$('[data-close-modal]').forEach((button) => button.addEventListener("click", closeVehicleModal));
 document.addEventListener("keydown", (event) => { if (event.key === "Escape") closeVehicleModal(); });
+$("#trend-toggle").addEventListener("click", () => {
+  $("#trend-toggle").classList.toggle("closed");
+  $("#trend-content").classList.toggle("closed");
+});
 $("#diagnose-button").addEventListener("click", runDiagnosis);
+$("#open-chat-button").addEventListener("click", openChat);
+$("#close-chat-button").addEventListener("click", closeChat);
 $("#chat-form").addEventListener("submit", sendChat);
-$("#chat-suggestions").addEventListener("click", (event) => {
+$("#voice-input-button").addEventListener("click", toggleVoiceInput);
+$("#voice-output-button").addEventListener("click", toggleVoiceOutput);
+$("#quick-questions").addEventListener("click", (event) => {
   const button = event.target.closest("button");
   if (!button) return;
   $("#chat-input").value = button.textContent.trim();
   $("#chat-form").requestSubmit();
 });
-$("#history-toggle").addEventListener("click", () => {
-  $("#history-list").classList.toggle("collapsed");
-  $("#history-toggle").classList.toggle("open");
-});
-$("#refresh-dashboard").addEventListener("click", () => loadDashboard().catch((error) => showToast(error.message)));
-$$(".nav-item").forEach((button) => button.addEventListener("click", () => switchView(button.dataset.view)));
 
+$("#chat-input").addEventListener("input", (event) => {
+  const input = event.currentTarget;
+  input.style.height = "auto";
+  input.style.height = `${Math.min(input.scrollHeight, 112)}px`;
+});
+
+document.addEventListener("keydown", (event) => {
+  if (event.key === "Escape" && state.chatOpen) closeChat();
+});
+
+initVoice();
 loadVehicles().catch((error) => showToast(error.message));
