@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Настройки модели</title>
+<style>
+  :root { color-scheme: light; }
+  body { font: 16px/1.5 system-ui, sans-serif; margin: 0; padding: 12px; max-width: 720px; }
+  select, button, textarea { font: inherit; width: 100%; padding: 10px; margin: 4px 0; box-sizing: border-box; }
+  button { min-height: 44px; }
+  #current { margin: 12px 0 4px; }
+  .row { display: flex; gap: 8px; }
+  .hint { color: #555; font-size: 0.9rem; margin: 4px 0; }
+  #alert { margin: 8px 0; padding: 0; white-space: pre-wrap; }
+  #alert:not(:empty) { padding: 10px 12px; border-radius: 10px; background: #ffecec; }
+</style>
+<h1>Настройки модели</h1>
+<p><a href="/">← К работе</a></p>
+<label for="provider">Провайдер</label>
+<select id="provider"></select>
+<label for="model">Модель</label>
+<select id="model"></select>
+<div class="row">
+  <button id="apply" disabled>Применить</button>
+  <button id="reset" type="button">По умолчанию</button>
+</div>
+<p class="hint">Сброс и смена модели действуют на новые ходы; открытый диалог переключится на выбранную модель, при сбросе — вернётся на модель по умолчанию.</p>
+<p id="current" aria-live="polite">Текущая модель: …</p>
+<p id="alert" role="alert"></p>
+
+<script>
+const $ = (id) => document.getElementById(id);
+let models = [];
+
+function alertText(text) {
+  $("alert").textContent = text || "";
+}
+
+function detail(data, fallback) {
+  return data && typeof data.detail === "string" ? data.detail : fallback;
+}
+
+function describe(provider, model) {
+  const found = models.find(m => m.provider_id === provider && m.id === model);
+  return found ? found.name : provider + "/" + model;
+}
+
+function showCurrent(provider, model) {
+  $("current").textContent = "Текущая модель: " + (provider && model ? describe(provider, model) : "по умолчанию");
+}
+
+function fillModels() {
+  const provider = $("provider").value;
+  $("model").innerHTML = "";
+  for (const m of models.filter(m => m.provider_id === provider)) {
+    const option = document.createElement("option");
+    option.value = m.id;
+    option.textContent = m.name + (m.tools === false ? " — без инструментов" : "");
+    // Сервер такую пару всё равно отвергнет: агент не сможет вызывать MCP.
+    option.disabled = m.tools === false;
+    $("model").append(option);
+  }
+}
+
+function fillProviders() {
+  $("provider").innerHTML = "";
+  for (const provider of [...new Set(models.map(m => m.provider_id))]) {
+    const option = document.createElement("option");
+    option.value = provider;
+    option.textContent = provider;
+    $("provider").append(option);
+  }
+  fillModels();
+}
+
+function selectCurrent(provider, model) {
+  if (!models.some(m => m.provider_id === provider && m.id === model)) return;
+  $("provider").value = provider;
+  fillModels();
+  $("model").value = model;
+}
+
+async function loadCurrent() {
+  try {
+    const response = await fetch("/api/mechanic/config");
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(detail(data, "HTTP " + response.status));
+    showCurrent(data.provider_id, data.model_id);
+    if (data.provider_id && data.model_id) selectCurrent(data.provider_id, data.model_id);
+  } catch (e) {
+    $("current").textContent = "Текущая модель: неизвестна";
+    alertText("Не удалось прочитать текущий выбор: " + e.message);
+  }
+}
+
+async function load() {
+  try {
+    const response = await fetch("/api/models");
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(detail(data, "HTTP " + response.status));
+    models = Array.isArray(data) ? data : [];
+  } catch (e) {
+    alertText("Каталог моделей недоступен: " + e.message);
+    $("current").textContent = "Текущая модель: неизвестна";
+    return;
+  }
+  if (!models.length) {
+    alertText("OpenCode не отдал ни одной модели — выбирать нечего.");
+    return;
+  }
+  fillProviders();
+  $("apply").disabled = false;
+  await loadCurrent();
+}
+
+$("provider").onchange = fillModels;
+
+async function save(body) {
+  alertText("");
+  const response = await fetch("/api/mechanic/config", {
+    method: "PUT",
+    headers: { "Content-Type": "application/json; charset=utf-8" },
+    body: JSON.stringify(body),
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    throw new Error(detail(data, "не удалось сохранить выбор (HTTP " + response.status + ")"));
+  }
+  showCurrent(data.provider_id, data.model_id);
+  // Селекты повторяют сохранённое: иначе повторное «Применить» вернёт отменённый выбор.
+  $("provider").value = data.provider_id || "";
+  fillModels();
+  $("model").value = data.model_id || "";
+}
+
+$("apply").onclick = async () => {
+  $("apply").disabled = true;
+  try {
+    await save({ provider_id: $("provider").value, model_id: $("model").value });
+  } catch (e) {
+    alertText("Не удалось сохранить выбор: " + e.message);
+  } finally {
+    $("apply").disabled = !models.length;
+  }
+};
+
+$("reset").onclick = async () => {
+  $("reset").disabled = true;
+  try {
+    await save({ provider_id: "", model_id: "" });
+  } catch (e) {
+    alertText("Не удалось сбросить выбор: " + e.message);
+  } finally {
+    $("reset").disabled = false;
+  }
+};
+
+load();
+</script>
+</html>

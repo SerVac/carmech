@@ -21,7 +21,7 @@ CREATE TABLE IF NOT EXISTS calls(
   args TEXT NOT NULL, ok INTEGER NOT NULL, created_at TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS sessions(
   opencode_id TEXT PRIMARY KEY, vehicle_id TEXT NOT NULL, check_id TEXT NOT NULL,
-  result TEXT, created_at TEXT NOT NULL);
+  result TEXT, created_at TEXT NOT NULL, model TEXT);
 CREATE TABLE IF NOT EXISTS active_turns(
   opencode_id TEXT PRIMARY KEY, rule TEXT NOT NULL, prompt_id TEXT,
   request_key TEXT, state TEXT NOT NULL);
@@ -40,6 +40,15 @@ def _db() -> sqlite3.Connection:
     con = sqlite3.connect(DB_PATH)
     con.row_factory = sqlite3.Row
     con.executescript(_SCHEMA)
+    # Старая база со sessions без model: DB_PATH меняется в тестах, поэтому без кэша.
+    if "model" not in {row["name"] for row in con.execute("PRAGMA table_info(sessions)")}:
+        try:
+            with con:
+                con.execute("ALTER TABLE sessions ADD COLUMN model TEXT")
+        except sqlite3.OperationalError as exc:
+            # Гонку потоков на ALTER глушим; «database is locked» и I/O — это реальные сбои.
+            if "duplicate column name" not in str(exc):
+                raise
     return con
 
 
@@ -80,6 +89,11 @@ def drafts() -> list[dict]:
 
 def sent() -> list[dict]:
     return _rows("ticket_id IS NOT NULL", ())
+
+
+def all_tickets() -> list[dict]:
+    """Все заявки: черновики и отправленные, свежие первыми."""
+    return _rows("1=1", ())[::-1]
 
 
 def latest_draft(vehicle_id: str, check_id: str) -> dict | None:
@@ -124,7 +138,7 @@ def _build_box(vehicle_id, check_id, result, rule):
 
 def bind_session(opencode_session_id: str, vehicle_id: str, check_id: str,
                  result: dict | None = None, *, box=None, rule=None, prompt_id=None,
-                 request_key: str | None = None) -> None:
+                 request_key: str | None = None, model: tuple[str, str] | None = None) -> None:
     from . import gate
 
     if box is None:
@@ -134,11 +148,17 @@ def bind_session(opencode_session_id: str, vehicle_id: str, check_id: str,
     with _turns_lock:
         con = _db()
         with con:
+            # bind идёт на каждом ходе: model, выбранную в сессии, не затираем.
             con.execute(
-                "INSERT OR REPLACE INTO sessions(opencode_id, vehicle_id, check_id, result, created_at)"
-                " VALUES(?,?,?,?,?)",
+                "INSERT INTO sessions(opencode_id, vehicle_id, check_id, result, created_at, model)"
+                " VALUES(?,?,?,?,?,?)"
+                " ON CONFLICT(opencode_id) DO UPDATE SET vehicle_id = excluded.vehicle_id,"
+                " check_id = excluded.check_id, result = excluded.result,"
+                " created_at = excluded.created_at,"
+                " model = COALESCE(excluded.model, sessions.model)",
                 (opencode_session_id, vehicle_id, check_id,
-                 json.dumps(result, ensure_ascii=False) if result else None, _now()))
+                 json.dumps(result, ensure_ascii=False) if result else None, _now(),
+                 json.dumps([model[0], model[1]]) if model else None))
             con.execute(
                 "INSERT OR REPLACE INTO active_turns(opencode_id, rule, prompt_id, request_key, state)"
                 " VALUES(?,?,?,?,?)",
@@ -190,6 +210,29 @@ def opencode_session(vehicle_id: str, check_id: str) -> str | None:
                       (vehicle_id, check_id)).fetchone()
     con.close()
     return row["opencode_id"] if row else None
+
+
+def session_model(opencode_session_id: str) -> tuple[str, str] | None:
+    """Модель, на которой открыта сессия OpenCode: (provider_id, model_id)."""
+    con = _db()
+    row = con.execute("SELECT model FROM sessions WHERE opencode_id = ?",
+                      (opencode_session_id,)).fetchone()
+    con.close()
+    if row is None or not row["model"]:
+        return None
+    try:
+        provider_id, model_id = json.loads(row["model"])
+    except (ValueError, TypeError):
+        return None
+    return (provider_id, model_id) if provider_id and model_id else None
+
+
+def set_session_model(opencode_session_id: str, provider_id: str, model_id: str) -> None:
+    con = _db()
+    with con:
+        con.execute("UPDATE sessions SET model = ? WHERE opencode_id = ?",
+                    (json.dumps([provider_id, model_id]), opencode_session_id))
+    con.close()
 
 
 def toolbox_for(opencode_session_id: str):

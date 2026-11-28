@@ -72,6 +72,8 @@ def env(monkeypatch, tmp_path):
         real_unbind(sid)
 
     monkeypatch.setattr(opencode_client.store, "unbind_session", spy_unbind)
+    # Выбор модели живёт в Postgres: в этих тестах его нет.
+    monkeypatch.setattr(opencode_client.settings, "get_selection", lambda role="mechanic": None)
     return unbound
 
 

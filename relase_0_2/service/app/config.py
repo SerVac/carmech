@@ -15,7 +15,12 @@ OPENCODE_PASSWORD = os.environ.get("OPENCODE_PASSWORD", "")
 OPENCODE_AGENT = os.environ.get("OPENCODE_AGENT", "mechanic")
 OPENCODE_DIRECTORY = os.environ.get("OPENCODE_DIRECTORY", "/workspace")
 OPENCODE_TIMEOUT = float(os.environ.get("OPENCODE_TIMEOUT", "120"))
+OPENCODE_DEFAULT_MODEL = os.environ.get("OPENCODE_DEFAULT_MODEL", "302ai/claude-haiku-5-5")
+# Какие провайдеры показывать в каталоге: /api/model отдаёт чужие модели OpenCode тоже.
+MODEL_PROVIDERS = tuple(p.strip() for p in os.environ.get("MODEL_PROVIDERS", "302ai").split(",")
+                        if p.strip())
 MCP_TOKEN = os.environ.get("MCP_TOKEN", "")
+DATABASE_URL = os.environ.get("DATABASE_URL", "")
 
 DB_PATH = Path(os.environ.get("CARMECH_DB", ROOT / "carmech.db"))
 SCORE_HIGH = 0.75

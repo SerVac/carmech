@@ -51,3 +51,38 @@ def test_legacy_database_preserves_draft_and_untrusted_dialogue_is_inactive(tmp_
     store.finish_turn("old-dialogue")
     assert store.toolbox_for("old-dialogue") is None
     assert store.opencode_session("T792HO98", "S-0043") == "old-dialogue"
+
+
+def test_session_model_survives_rebinding_on_legacy_schema(tmp_path, monkeypatch):
+    # Старая база без колонки model: миграция в _db и upsert не затирают выбор.
+    path = tmp_path / "legacy.db"
+    with sqlite3.connect(path) as connection:
+        connection.executescript("""
+            CREATE TABLE sessions(opencode_id TEXT PRIMARY KEY, vehicle_id TEXT NOT NULL,
+                check_id TEXT NOT NULL, result TEXT, created_at TEXT NOT NULL);
+        """)
+    connection.close()
+    monkeypatch.setattr(store, "DB_PATH", path)
+    store.bind_session("ses_m", "T792HO98", "S-0043")
+    assert store.session_model("ses_m") is None
+    store.set_session_model("ses_m", "ai302", "haiku")
+    store.bind_session("ses_m", "T792HO98", "S-0043", {"status": "anomaly", "signal_quality": "good"})
+    assert store.session_model("ses_m") == ("ai302", "haiku")
+    with sqlite3.connect(path) as connection:
+        connection.execute("UPDATE sessions SET model = 'not json' WHERE opencode_id = 'ses_m'")
+    assert store.session_model("ses_m") is None
+
+
+def test_column_added_by_another_process_opens_without_error(tmp_path, monkeypatch):
+    # Гонка миграции: колонку уже добавил другой поток; открытие базы не должно падать.
+    path = tmp_path / "raced.db"
+    with sqlite3.connect(path) as connection:
+        connection.executescript("""
+            CREATE TABLE sessions(opencode_id TEXT PRIMARY KEY, vehicle_id TEXT NOT NULL,
+                check_id TEXT NOT NULL, result TEXT, created_at TEXT NOT NULL);
+        """)
+        connection.execute("ALTER TABLE sessions ADD COLUMN model TEXT")
+    connection.close()
+    monkeypatch.setattr(store, "DB_PATH", path)
+    store.bind_session("ses_r", "T792HO98", "S-0043", model=("ai302", "haiku"))
+    assert store.session_model("ses_r") == ("ai302", "haiku")

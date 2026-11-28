@@ -17,6 +17,7 @@ class Settings(BaseSettings):
     embedding_timeout_seconds: float = Field(default=30, gt=0)
     reranker_url: str | None = None
     reranker_api_key: str | None = None
+    reranker_model: str | None = None
     reranker_timeout_seconds: float = Field(default=5, gt=0)
     reranker_max_candidates: int = Field(default=80, ge=1, le=80)
     pdf_root: str = "./pdfs"

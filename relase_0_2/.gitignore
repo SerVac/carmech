@@ -4,6 +4,8 @@
 !base/.opencode/
 !base/.opencode/**
 !service/opencode/opencode.jsonc
+!service/opencode/.opencode/
+!service/opencode/.opencode/**
 .env
 .env.*
 *.pem

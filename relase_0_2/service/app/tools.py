@@ -221,15 +221,25 @@ class Toolbox:
                 return {"error": "unknown_engine_model", "quote_supported": False}
             return {"error": "knowledge_base_error", "detail": str(exc), "quote_supported": False}
         if result.get("quote_supported") is True:
-            self.confirmed_quotes.append({
-                "text": text,
-                "manual": manual,
-                "pdf_page": pdf_page,
-                "evidence_id": evidence_id,
-                "normative_confirmed": result.get("normative_confirmed") is True,
-                "quote_supported": True,
-            })
+            self._remember_quote(evidence_id, text, manual, pdf_page,
+                                 result.get("normative_confirmed") is True)
         return result
+
+    def _remember_quote(self, evidence_id: str, text: str, manual: str, pdf_page: int,
+                        normative_confirmed: bool) -> None:
+        """Подтверждённая выдержка: один формат для mechanic_kb_quote и create_ticket."""
+        for quote in self.confirmed_quotes:
+            if (quote.get("evidence_id"), quote.get("text"), quote.get("pdf_page")) == (
+                    evidence_id, text, pdf_page):
+                return
+        self.confirmed_quotes.append({
+            "text": text,
+            "manual": manual,
+            "pdf_page": pdf_page,
+            "evidence_id": evidence_id,
+            "normative_confirmed": normative_confirmed,
+            "quote_supported": True,
+        })
 
     def _create_ticket(self, conclusion: str, operations: list[str], references: list[dict],
                        spare_parts: list[str] | None = None, **_ignored) -> dict:
@@ -247,4 +257,15 @@ class Toolbox:
             return {"status": "rejected", "problems": found}
         self.draft = draft
         store.save_draft(self.vehicle_id, self.session_id, draft)
+        # Ссылки заявки проверены так же, как в mechanic_kb_quote: без записи в
+        # confirmed_quotes sanitize_answer вырежет уже подтверждённые выдержки из ответа.
+        for reference in references:
+            try:
+                result = verify.verify_reference(reference, self.evidence, self.engine_model)
+            except (ConnectionError, TimeoutError, RuntimeError):
+                continue
+            if result.get("quote_supported") is True:
+                self._remember_quote(reference.get("evidence_id"), reference.get("text", ""),
+                                     reference.get("manual"), reference.get("pdf_page"),
+                                     result.get("normative_confirmed") is True)
         return {"status": "pending_confirmation", "draft": draft}

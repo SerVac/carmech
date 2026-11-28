@@ -301,7 +301,7 @@ async def search(request: SearchRequest, db: Session = Depends(get_session)) -> 
         "no_hit": not bool(result_pages),
         "retrieval": "hybrid" if dense is not None else "bm25",
         "reranked": retrieval == "hybrid_reranked",
-        "reranker": "bge-reranker-v2-m3" if retrieval == "hybrid_reranked" else None,
+        "reranker": (settings.reranker_model or "bge-reranker-v2-m3") if retrieval == "hybrid_reranked" else None,
     }
 
 

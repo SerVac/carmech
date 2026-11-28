@@ -1,6 +1,6 @@
 import pytest
 
-from app import gate, tools, vehicles
+from app import gate, tools, vehicles, verify
 
 MANUAL = "236-3902150-Б РЭ"
 EVIDENCE = "ev-27"
@@ -30,6 +30,11 @@ def valid_quote(payload):
     assert payload["manual"] == MANUAL and payload["pdf_page"] == 27
     assert payload["text"] == EXCERPT
     return {"quote_supported": True, "normative_confirmed": False}
+
+
+def reference(box, **overrides):
+    return {"engine_model": box.engine_model, "evidence_id": EVIDENCE, "manual": MANUAL,
+            "pdf_page": 27, "text": EXCERPT, **overrides}
 
 
 def test_schemas_include_search_quote_and_ticket(box):
@@ -182,3 +187,64 @@ def test_quote_capture_keeps_only_confirmed_sources(box, monkeypatch):
         "evidence_id": EVIDENCE, "normative_confirmed": False,
         "quote_supported": True,
     }]
+
+
+def test_ticket_registers_verified_references_as_confirmed_quotes(box, monkeypatch):
+    monkeypatch.setattr(tools.kb_client, "search", lambda *args, **kwargs: search_result())
+    monkeypatch.setattr(tools.kb_client, "quote", valid_quote)
+    box.call("search_manual", {"query": "давление масла"})
+    out = box.call("create_ticket", {
+        "conclusion": "Низкое давление масла", "operations": ["Проверить датчик давления"],
+        "references": [reference(box)],
+    })
+    assert out["status"] == "pending_confirmation"
+    assert box.confirmed_quotes == [{
+        "text": EXCERPT, "manual": MANUAL, "pdf_page": 27,
+        "evidence_id": EVIDENCE, "normative_confirmed": False,
+        "quote_supported": True,
+    }]
+
+    answer = verify.sanitize_answer(f"Давление низкое: «{EXCERPT}» [[src:{EVIDENCE}]]",
+                                    box.confirmed_quotes, box.engine_model)
+    assert "цитату не удалось подтвердить" not in answer
+    assert "источник не подтверждён" not in answer
+    assert answer == f"Давление низкое: «{EXCERPT}» {verify.title_of(MANUAL)}, стр. PDF 27"
+
+
+def test_rejected_ticket_adds_no_confirmed_quotes(box, monkeypatch):
+    monkeypatch.setattr(tools.kb_client, "search", lambda *args, **kwargs: search_result())
+    monkeypatch.setattr(tools.kb_client, "quote",
+                        lambda payload: {"quote_supported": True, "normative_confirmed": False})
+    box.call("search_manual", {"query": "давление масла"})
+    out = box.call("create_ticket", {"conclusion": "x", "operations": ["y"],
+                                     "references": [reference(box, text="10 кПа")]})
+    assert out["status"] == "rejected"
+    assert box.confirmed_quotes == []
+
+
+def test_same_reference_is_registered_once(box, monkeypatch):
+    monkeypatch.setattr(tools.kb_client, "search", lambda *args, **kwargs: search_result())
+    monkeypatch.setattr(tools.kb_client, "quote", valid_quote)
+    box.call("search_manual", {"query": "давление масла"})
+    box.call("create_ticket", {"conclusion": "x", "operations": ["y"],
+                               "references": [reference(box), reference(box)]})
+    # Вторая ссылка того же evidence_id/выдержки/страницы повторно не записывается.
+    assert len(box.confirmed_quotes) == 1
+
+
+def test_ticket_survives_base_failure_while_recording_quotes(box, monkeypatch):
+    monkeypatch.setattr(tools.kb_client, "search", lambda *args, **kwargs: search_result())
+    box.call("search_manual", {"query": "давление масла"})
+    calls = []
+
+    def flaky(payload):
+        calls.append(payload)
+        if len(calls) > 1:
+            raise TimeoutError("база пропала")
+        return {"quote_supported": True, "normative_confirmed": False}
+
+    monkeypatch.setattr(tools.kb_client, "quote", flaky)
+    out = box.call("create_ticket", {"conclusion": "x", "operations": ["y"],
+                                     "references": [reference(box)]})
+    assert out["status"] == "pending_confirmation"
+    assert box.confirmed_quotes == []
