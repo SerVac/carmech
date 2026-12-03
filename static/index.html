@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#171b18">
+  <title>Цифровой механик</title>
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+  <header class="app-header">
+    <a class="brand" href="#" aria-label="Цифровой механик">
+      <span class="brand-icon">M</span>
+      <span><strong>Цифровой механик</strong><small>Помощник мастера</small></span>
+    </a>
+    <span class="system-ok"><i></i> Работает</span>
+  </header>
+
+  <main class="app-shell">
+    <section id="empty-state" class="empty-state">
+      <div class="empty-icon">▰</div>
+      <h1>Выберите машину</h1>
+      <p>После выбора покажем последнее измерение и запустим диагностику.</p>
+      <button id="empty-select-button" class="primary-button big-button" type="button">Выбрать автомобиль</button>
+    </section>
+
+    <div id="workspace" class="workspace hidden">
+      <section class="card vehicle-card">
+        <div class="vehicle-main">
+          <span class="section-label">Текущая машина</span>
+          <h1 id="vehicle-number">—</h1>
+          <p id="vehicle-name">—</p>
+        </div>
+        <button id="change-vehicle-button" class="icon-button" type="button" aria-label="Сменить машину">↻</button>
+        <div class="vehicle-info">
+          <div><span>Двигатель</span><strong id="vehicle-engine">—</strong></div>
+          <div><span>Последняя запись</span><strong id="vehicle-date">—</strong></div>
+        </div>
+      </section>
+
+      <section class="card measurement-card">
+        <div class="card-title simple-title">
+          <span><span><strong>Последняя запись</strong><small id="session-title">—</small></span></span>
+          <span class="ready-badge">Готова</span>
+        </div>
+        <div class="recording-row">
+          <span class="wave-icon"><i></i><i></i><i></i><i></i><i></i></span>
+          <span><strong>Звук двигателя</strong><small id="recording-date">—</small></span>
+        </div>
+        <p class="action-explanation">Нажмите кнопку — система проверит запись и покажет, есть ли неисправность.</p>
+        <button id="diagnose-button" class="primary-button analyze-button" type="button">
+          <span class="button-text">Проверить запись</span><span class="button-arrow">→</span>
+        </button>
+      </section>
+
+      <section id="result-section" class="card result-card hidden">
+        <div class="card-title simple-title">
+          <span><span><strong>Результат проверки</strong><small id="result-caption">Сначала проверьте запись</small></span></span>
+          <span id="result-state" class="result-state waiting">Ожидание</span>
+        </div>
+        <div id="result-content" class="locked-content">
+          <span>⌁</span><strong>Результата пока нет</strong><p>Нажмите «Проверить запись» выше.</p>
+        </div>
+      </section>
+
+      <section id="chat-entry" class="card chat-entry hidden">
+        <button id="open-chat-button" type="button">
+          <span class="ai-icon">AI</span>
+          <span class="chat-entry-copy"><strong>Спросить ИИ-механика</strong><small id="chat-entry-context">Разобрать результат и план ремонта</small></span>
+          <span class="chat-entry-arrow">→</span>
+        </button>
+      </section>
+
+      <section class="card trend-card">
+        <button id="trend-toggle" class="card-title toggle-title closed" type="button">
+          <span><span><strong>История показателей</strong><small>Последние 4 измерения</small></span></span>
+          <span class="toggle-arrow">⌄</span>
+        </button>
+        <div id="trend-content" class="trend-content closed">
+          <div class="trend-summary">
+            <span>Текущее отклонение</span>
+            <strong id="trend-value">—</strong>
+            <small id="trend-delta">Нет данных</small>
+          </div>
+          <div class="chart-box"><svg id="trend-chart" viewBox="0 0 640 210" role="img" aria-label="История показателей"></svg></div>
+          <div class="chart-hint"><span><i class="line-normal"></i>Показатель</span><span><i class="line-limit"></i>Порог внимания</span></div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <section id="chat-section" class="chat-screen hidden" role="dialog" aria-modal="true" aria-labelledby="chat-screen-title">
+    <header class="chat-screen-header">
+      <div class="chat-screen-header-inner">
+        <button id="close-chat-button" class="chat-back-button" type="button" aria-label="Вернуться к диагностике">←</button>
+        <span class="ai-icon">AI</span>
+        <span class="chat-heading">
+          <strong id="chat-screen-title">ИИ-механик</strong>
+          <small id="chat-context">Станет доступно после проверки</small>
+        </span>
+        <button id="voice-output-button" class="voice-output-button" type="button" aria-pressed="false" aria-label="Включить озвучивание ответов" title="Озвучивать ответы">🔊</button>
+      </div>
+    </header>
+
+    <div class="chat-screen-body">
+      <div class="chat-case-summary" aria-label="Контекст диагностики">
+        <span><small>Машина</small><strong id="chat-vehicle">—</strong></span>
+        <span><small>Результат</small><strong id="chat-diagnosis">—</strong></span>
+      </div>
+
+      <div id="chat-feed" class="chat-feed">
+        <div class="message assistant"><span class="message-icon">AI</span><div>После диагностики я подскажу, что проверить и как устранить неисправность.</div></div>
+      </div>
+
+      <div id="quick-questions" class="quick-questions hidden">
+        <button type="button">Что проверить сначала?</button>
+        <button type="button">Как устранить дефект?</button>
+        <button type="button">Какие нужны запчасти?</button>
+      </div>
+    </div>
+
+    <footer class="chat-composer">
+      <div class="chat-composer-inner">
+        <form id="chat-form" class="chat-form">
+          <textarea id="chat-input" rows="1" placeholder="Сначала проверьте запись" disabled></textarea>
+          <button id="voice-input-button" class="voice-input-button" type="button" aria-label="Задать вопрос голосом" title="Задать вопрос голосом" disabled>🎤</button>
+          <button id="chat-send" type="submit" aria-label="Отправить" disabled>↑</button>
+        </form>
+        <div id="voice-status" class="voice-status" aria-live="polite"><span></span>Нажмите микрофон и задайте вопрос</div>
+        <p class="source-note">Ответы по диагностике и руководству выбранного двигателя</p>
+      </div>
+    </footer>
+  </section>
+
+  <div id="vehicle-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+    <button class="modal-backdrop" data-close-modal aria-label="Закрыть"></button>
+    <section class="modal-sheet">
+      <div class="sheet-handle"></div>
+      <div class="modal-header">
+        <div><h2 id="modal-title">Выберите машину</h2><p id="vehicle-count">Загрузка…</p></div>
+        <button class="close-button" data-close-modal type="button" aria-label="Закрыть">×</button>
+      </div>
+      <label class="search-field"><span>⌕</span><input id="vehicle-search" type="search" placeholder="Номер, марка или двигатель"></label>
+      <div id="vehicle-list" class="vehicle-list"></div>
+    </section>
+  </div>
+
+  <div id="toast" class="toast hidden" role="status"></div>
+  <script src="/static/app.js"></script>
+</body>
+</html>
